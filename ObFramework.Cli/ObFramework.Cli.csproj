@@ -69,6 +69,7 @@
     <EmbeddedResource Include="../ObFramework.Adapter.Unity/Asset/UIRoot.prefab;../ObFramework.Adapter.Unity/Asset/UIRoot.prefab.meta"
                       LogicalName="ObFramework.Cli.UnityBootstrap/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Resources/UnityBootstrap/GameLauncher.cs.txt" LogicalName="ObFramework.Cli.UnityBootstrap/GameLauncher.cs" WithCulture="false" />
+    <EmbeddedResource Include="Resources/UnrealBootstrap/ObFrameworkLauncher.cs.txt" LogicalName="ObFramework.Cli.UnrealBootstrap/ObFrameworkLauncher.cs" WithCulture="false" />
     <EmbeddedResource Include="../ObFramework.Adapter.Unity/Integrations/Addressables/*" LogicalName="ObFramework.Cli.Addressables/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Resources/GasStarter/*" LogicalName="GasStarter/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/UnityGuide.md" LogicalName="ObFramework.Cli.UnityGuide.md" />

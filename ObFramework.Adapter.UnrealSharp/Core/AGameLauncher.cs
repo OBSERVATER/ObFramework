@@ -20,13 +20,20 @@ public partial class AGameLauncher : AActor
     private async Task LaunchAsync()
     {
         UObFrameworkSubsystem? subsystem = null;
+        Task? startup = null;
         try
         {
             subsystem = GetGameInstanceSubsystem<UObFrameworkSubsystem>()
                 ?? throw new InvalidOperationException("The game instance has no ObFramework subsystem.");
-            await subsystem.StartAsync(CreateApplication);
+            startup = subsystem.StartAsync(() =>
+            {
+                if (IsDestroyed)
+                    throw new InvalidOperationException("The Bootstrap launcher was destroyed before application startup.");
+                return CreateApplication();
+            });
+            await startup;
         }
-        catch (OperationCanceledException) when (subsystem?.IsStopping == true) { }
+        catch (OperationCanceledException) when (subsystem?.IsStopping == true && startup?.IsCanceled == true) { }
         catch (Exception error) { ObFLog.LogError(error.ToString()); }
     }
 }

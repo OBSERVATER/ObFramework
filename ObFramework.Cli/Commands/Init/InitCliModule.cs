@@ -15,6 +15,10 @@ namespace ObFramework.Cli.Commands.Init
                 builder.Add(new UnityPackagesInitStep());
                 builder.Add(new UnityEditorInitStep());
             }
+            if (engine == EngineKind.UnrealSharp)
+                builder.Add(new UnrealInitStep());
+            if (engine == EngineKind.Godot)
+                builder.Add(new GodotTestInitStep());
             builder.Add(new LubanInstallStep());
             return builder.Build();
         }

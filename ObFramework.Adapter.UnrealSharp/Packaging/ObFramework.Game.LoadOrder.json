@@ -1,0 +1,7 @@
+{
+  "Priority": 1,
+  "Collectible": false,
+  "LoadOrder": [
+    "ObFramework.Adapter.UnrealSharp"
+  ]
+}

@@ -1,0 +1,13 @@
+using ObFramework.Adapter.UnrealSharp.Core;
+using ObFramework.Core;
+using ObFramework.Integrated.Clock;
+using ObFrameworkGame;
+using UnrealSharp.Attributes;
+
+namespace ObFrameworkBootstrap;
+
+[UClass]
+public partial class AObFrameworkLauncher : AGameLauncher
+{
+    protected override PluginApplication CreateApplication() => new GameApplication([new ClockPlugin(1f / 30f)]);
+}

@@ -1,3 +1,4 @@
+using ObFramework.Adapter.UnrealSharp.Diagnostics;
 using ObFramework.Core;
 using ObFramework.Integrated.UI;
 using UnrealSharp;
@@ -41,9 +42,12 @@ public class UnrealUIAdapter : IUIAdapter
 {
     private const string RootClassPath = "/Game/UI/WBP_ObUIRoot.WBP_ObUIRoot_C";
 
-    private readonly APlayerController _owningController;
-    private readonly Dictionary<IUIWindow, WindowState> _windows = new();
+    private readonly Dictionary<IUIWindow, WindowState> _windows = new(ReferenceEqualityComparer.Instance);
+    private APlayerController? _initialController;
+    private ULocalPlayer? _owningPlayer;
+    private UObFrameworkLocalPlayerSubsystem? _playerSubsystem;
     private TStrongObjectPtr<UObject>? _rootHandle;
+    private int _lifetime;
 
     /// <summary>UIRoot that provides the Scene/Common/Popup canvases. Available after <see cref="InitAsync"/>.</summary>
     public UIRoot? Root { get; private set; }
@@ -61,7 +65,7 @@ public class UnrealUIAdapter : IUIAdapter
     /// </summary>
     public UIViewRegistry Registry { get; } = new();
 
-    /// <param name="owningController">Player controller used to create and own the widgets.</param>
+    /// <param name="owningController">Initial controller of the local player whose screen hosts the widgets.</param>
     /// <param name="architecture">
     /// Optional architecture forwarded to View factories. When omitted it is resolved from the created
     /// widget, which keeps the existing PlayerController-only adapter construction working
@@ -69,7 +73,7 @@ public class UnrealUIAdapter : IUIAdapter
     /// </param>
     public UnrealUIAdapter(APlayerController owningController, IArchitecture? architecture = null)
     {
-        _owningController = owningController ?? throw new ArgumentNullException(nameof(owningController));
+        _initialController = owningController ?? throw new ArgumentNullException(nameof(owningController));
         Architecture = architecture;
     }
 
@@ -115,18 +119,25 @@ public class UnrealUIAdapter : IUIAdapter
 
         ct.ThrowIfCancellationRequested();
 
-        if (_owningController.IsDestroyed)
-            throw new InvalidOperationException("Owning PlayerController is destroyed.");
+        var lifetime = _lifetime;
+        var player = GetOwningPlayer();
+        _ = GetPlayerController(player);
 
         var widgetClass = await UObject.AsyncStaticLoadClass<UUserWidget>(RootClassPath)
             .ConfigureWithUnrealContext();
 
         ct.ThrowIfCancellationRequested();
 
-        if (_owningController.IsDestroyed)
-            throw new InvalidOperationException("Owning PlayerController is destroyed.");
+        EnsureLifetime(lifetime);
+        if (Root != null)
+            return;
 
-        var widget = UObject.CreateWidget(widgetClass, _owningController);
+        var controller = GetPlayerController(player);
+        var playerSubsystem = UObject.GetLocalPlayerSubsystem<UObFrameworkLocalPlayerSubsystem>(controller);
+        if (playerSubsystem is not { IsDestroyed: false })
+            throw new InvalidOperationException("The local player has no ObFramework UI subsystem.");
+
+        var widget = UObject.CreateWidget(widgetClass, controller);
 
         if (widget == null || widget.IsDestroyed)
             throw new InvalidOperationException($"Failed to create UIRoot: {RootClassPath}");
@@ -139,8 +150,12 @@ public class UnrealUIAdapter : IUIAdapter
 
             ct.ThrowIfCancellationRequested();
 
-            if (!widget.AddToPlayerScreen(0))
-                throw new InvalidOperationException("Failed to add UIRoot to player screen.");
+            AttachRoot(widget, player);
+            EnsureLifetime(lifetime);
+            ct.ThrowIfCancellationRequested();
+
+            playerSubsystem.ControllerChanged += OnControllerChanged;
+            _playerSubsystem = playerSubsystem;
             Root = root;
             _rootHandle = handle;
         }
@@ -163,6 +178,18 @@ public class UnrealUIAdapter : IUIAdapter
     /// <summary>Releases every live pair and then the engine UIRoot widget.</summary>
     public void Deinit()
     {
+        _lifetime++;
+        if (_playerSubsystem is { } playerSubsystem)
+        {
+            playerSubsystem.ControllerChanged -= OnControllerChanged;
+            _playerSubsystem = null;
+        }
+
+        var root = Root;
+        var rootHandle = _rootHandle;
+        Root = null;
+        _rootHandle = null;
+
         var errors = new List<Exception>();
 
         foreach (var window in new List<IUIWindow>(_windows.Keys))
@@ -182,18 +209,20 @@ public class UnrealUIAdapter : IUIAdapter
 
         try
         {
-            if (Root is { Widget.IsDestroyed: false } root)
+            if (root is { Widget.IsDestroyed: false })
                 root.Widget.RemoveFromParent();
         }
         catch (Exception error)
         {
             errors.Add(error);
         }
-        finally
+        try
         {
-            _rootHandle?.Dispose();
-            _rootHandle = null;
-            Root = null;
+            rootHandle?.Dispose();
+        }
+        catch (Exception error)
+        {
+            errors.Add(error);
         }
 
         if (errors.Count > 0)
@@ -229,16 +258,19 @@ public class UnrealUIAdapter : IUIAdapter
         var location = registration.ResourceKey;
 
         ct.ThrowIfCancellationRequested();
+        var lifetime = _lifetime;
+        _ = GetRoot();
 
         var widgetClass = await UObject.AsyncStaticLoadClass<UUserWidget>(location)
             .ConfigureWithUnrealContext();
 
         ct.ThrowIfCancellationRequested();
 
-        if (_owningController.IsDestroyed)
-            throw new InvalidOperationException("Owning PlayerController is destroyed.");
+        EnsureLifetime(lifetime);
+        var root = GetRoot();
+        var controller = GetPlayerController(GetOwningPlayer());
 
-        var widget = UObject.CreateWidget(widgetClass, _owningController);
+        var widget = UObject.CreateWidget(widgetClass, controller);
 
         if (widget == null || widget.IsDestroyed)
             throw new InvalidOperationException($"Failed to create widget: {location}");
@@ -260,9 +292,11 @@ public class UnrealUIAdapter : IUIAdapter
             widget.Visibility = ESlateVisibility.Collapsed;
             // Add to the UIRoot canvas while hidden so the widget is initialized before the View
             // factory asks it for its architecture.
-            GetParent(window.Level).AddChildToCanvas(widget);
+            GetParent(root, window.Level).AddChildToCanvas(widget);
 
             view = CreateView(registration, window);
+            EnsureLifetime(lifetime);
+            ct.ThrowIfCancellationRequested();
             _windows.Add(window, new WindowState(view, handle));
 
             return new UIViewInstance(window, view);
@@ -302,7 +336,7 @@ public class UnrealUIAdapter : IUIAdapter
         if (widget.IsDestroyed)
             throw new ObjectDisposedException(widget.GetType().FullName, "Cannot open a destroyed Unreal UI widget.");
 
-        var parent = GetParent(instance.Level);
+        var parent = GetParent(GetRoot(), instance.Level);
         if (!parent.HasChild(widget))
         {
             if (widget.Parent != null)
@@ -396,10 +430,69 @@ public class UnrealUIAdapter : IUIAdapter
         }
     }
 
-    private UCanvasPanel GetParent(EUILevel level)
+    private ULocalPlayer GetOwningPlayer()
     {
-        var root = Root ?? throw new InvalidOperationException("UnrealUIAdapter is not initialized. Call InitAsync first.");
+        if (_owningPlayer is null && _initialController is { IsDestroyed: false } controller)
+        {
+            _owningPlayer = controller.LocalPlayer;
+            if (_owningPlayer != null)
+                _initialController = null;
+        }
 
+        return _owningPlayer is { IsDestroyed: false } player
+            ? player
+            : throw new InvalidOperationException("Unreal UI requires a live local player.");
+    }
+
+    private static APlayerController GetPlayerController(ULocalPlayer player) =>
+        player.PlayerController is { IsDestroyed: false } controller
+            ? controller
+            : throw new InvalidOperationException("The local player has no active PlayerController.");
+
+    private UIRoot GetRoot() => Root is { Widget.IsDestroyed: false } root
+        ? root
+        : throw new InvalidOperationException("UnrealUIAdapter has no live UIRoot. Call InitAsync first.");
+
+    private void EnsureLifetime(int lifetime)
+    {
+        if (lifetime != _lifetime)
+            throw new OperationCanceledException("Unreal UI shut down while loading a widget class.");
+    }
+
+    private static void AttachRoot(UUserWidget widget, ULocalPlayer player)
+    {
+        var viewport = UObject.GetEngineSubsystem<UGameViewportSubsystem>();
+        if (viewport is not { IsDestroyed: false })
+            throw new InvalidOperationException("Unreal UI requires a game viewport.");
+
+        if (viewport.IsWidgetAdded(widget))
+            return;
+
+        var slot = viewport.GetWidgetSlot(widget);
+        slot.AutoRemoveOnWorldRemoved = false;
+        if (!viewport.AddWidgetForPlayer(widget, player, slot))
+            throw new InvalidOperationException("Failed to add UIRoot to the local player's screen.");
+    }
+
+    private void OnControllerChanged(APlayerController controller)
+    {
+        if (controller is not { IsDestroyed: false } || Root is not { Widget.IsDestroyed: false } root ||
+            _owningPlayer is not { IsDestroyed: false } player || !ReferenceEquals(player.PlayerController, controller))
+            return;
+
+        try
+        {
+            // UMG updates constructed widgets' player context before notifying local-player subsystems.
+            AttachRoot(root.Widget, player);
+        }
+        catch (Exception error)
+        {
+            ObFLog.LogError(error.ToString());
+        }
+    }
+
+    private static UCanvasPanel GetParent(UIRoot root, EUILevel level)
+    {
         return level switch
         {
             EUILevel.Scene => root.SceneRoot,

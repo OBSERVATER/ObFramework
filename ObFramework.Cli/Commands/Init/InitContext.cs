@@ -15,6 +15,9 @@ namespace ObFramework.Cli.Commands.Init
         public string PackageVersion { get; set; } = ObFramework.Cli.Unity.UnityPackageInstaller.DefaultVersion;
         public string? Source { get; set; }
         public bool SkipPackages { get; set; }
+        public bool HasExplicitPackageVersion { get; set; }
+        public string? UnrealEngineRoot { get; set; }
+        public string? UnrealCsproj { get; set; }
         public string Root { get; }
         public string SetupFile => Path.Combine(Root, "setup.json");
         public EngineKind Engine { get; }

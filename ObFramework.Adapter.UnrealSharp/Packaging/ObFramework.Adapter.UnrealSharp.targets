@@ -1,0 +1,18 @@
+<Project>
+    <!-- UnrealSharp's Editor compiler compiles managed UClasses after loading collectible assemblies. -->
+    <PropertyGroup>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+        <_ObFrameworkAdapterManifest Condition="'$(UETargetType)' == '' Or '$(UETargetType)' == 'Editor'">ObFramework.LoadOrder.json</_ObFrameworkAdapterManifest>
+        <_ObFrameworkAdapterManifest Condition="'$(_ObFrameworkAdapterManifest)' == ''">ObFramework.Game.LoadOrder.json</_ObFrameworkAdapterManifest>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="$(MSBuildThisFileDirectory)$(_ObFrameworkAdapterManifest)"
+              Link="ObFramework.LoadOrder.json"
+              CopyToOutputDirectory="Always"
+              CopyToPublishDirectory="Always" />
+        <None Include="$(MSBuildThisFileDirectory)ObFramework.Runtime.LoadOrder.json;$(MSBuildThisFileDirectory)ObFramework.deps.json;$(MSBuildThisFileDirectory)ObFramework.Adapter.UnrealSharp.deps.json"
+              Link="%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>

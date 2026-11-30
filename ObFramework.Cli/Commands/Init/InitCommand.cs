@@ -48,6 +48,14 @@ namespace ObFramework.Cli.Commands.Init
             [CommandOption("--skip-packages")]
             [Description("Deploy tooling without restoring framework NuGet packages.")]
             public bool SkipPackages { get; set; }
+
+            [CommandOption("--unreal-engine <DIR>")]
+            [Description("Unreal Engine installation directory used to locate AutomationTool.")]
+            public string? UnrealEngineRoot { get; set; }
+
+            [CommandOption("--unreal-csproj <FILE>")]
+            [Description("Game C# project inside the Unreal project, when more than one exists.")]
+            public string? UnrealCsproj { get; set; }
         }
 
         internal static string ParseResources(string value) => value.Trim().ToLowerInvariant() switch
@@ -70,6 +78,8 @@ namespace ObFramework.Cli.Commands.Init
                 var engine = EngineProject.Resolve(settings.Engine, root);
                 if (settings.Resources != null && engine != EngineKind.Unity)
                     throw new ArgumentException("--resources requires a Unity project.");
+                if ((settings.UnrealEngineRoot != null || settings.UnrealCsproj != null) && engine != EngineKind.UnrealSharp)
+                    throw new ArgumentException("--unreal-engine and --unreal-csproj require an Unreal project.");
                 Task<string?>? updateNotice = null;
                 if (engine == EngineKind.Unity)
                 {
@@ -96,7 +106,10 @@ namespace ObFramework.Cli.Commands.Init
                     LubanPaths = settings.LubanPaths,
                     PackageVersion = settings.PackageVersion ?? UnityPackageInstaller.DefaultVersion,
                     Source = settings.Source == null ? null : (Uri.TryCreate(settings.Source, UriKind.Absolute, out var uri) ? (uri.IsFile ? uri.LocalPath : settings.Source) : Path.GetFullPath(settings.Source)),
-                    SkipPackages = settings.SkipPackages
+                    SkipPackages = settings.SkipPackages,
+                    HasExplicitPackageVersion = settings.PackageVersion != null,
+                    UnrealEngineRoot = settings.UnrealEngineRoot,
+                    UnrealCsproj = settings.UnrealCsproj
                 };
                 InitCliModule.CreatePipeline(engine).Execute(ref init);
                 if (settings.Gas) GasStarter.Install(init);

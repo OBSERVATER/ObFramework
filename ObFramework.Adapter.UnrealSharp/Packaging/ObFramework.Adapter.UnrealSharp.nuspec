@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+    <metadata>
+        <id>ObFramework.Adapter.UnrealSharp</id>
+        <version>$version$</version>
+        <authors>ObFramework</authors>
+        <description>UnrealSharp application lifecycle, frame dispatch and UMG integration for ObFramework.</description>
+        <tags>ObFramework UnrealEngine UnrealSharp</tags>
+        <readme>README.md</readme>
+        <dependencies>
+            <group targetFramework="net10.0">
+                <dependency id="ObFramework" version="[$version$]" />
+            </group>
+        </dependencies>
+    </metadata>
+    <files>
+        <file src="$adapterDll$" target="lib/net10.0" />
+        <file src="$adapterDeps$" target="buildTransitive/net10.0" />
+        <file src="$runtimeDeps$" target="buildTransitive/net10.0" />
+        <file src="$generatorDll$" target="analyzers/dotnet/cs" />
+        <file src="Packaging/ObFramework.Adapter.UnrealSharp.targets" target="buildTransitive/net10.0" />
+        <file src="Packaging/ObFramework.LoadOrder.json" target="buildTransitive/net10.0" />
+        <file src="Packaging/ObFramework.Game.LoadOrder.json" target="buildTransitive/net10.0" />
+        <file src="Packaging/ObFramework.Runtime.LoadOrder.json" target="buildTransitive/net10.0" />
+        <file src="README.md" target="" />
+    </files>
+</package>
