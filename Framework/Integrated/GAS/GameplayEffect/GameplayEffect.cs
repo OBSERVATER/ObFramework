@@ -24,6 +24,13 @@ namespace ObFramework.Integrated.GAS.GameplayEffect
             bool executeOnApplication = false,
             int maxStacks = 0,
             Tag[]? effectTags = null)
+            : this(durationType, components, durationTicks, periodTicks, executeOnApplication, maxStacks, effectTags, null)
+        {
+        }
+
+        internal GameplayEffect(EEffectDurationType durationType, AEffectComponent[] components,
+            int durationTicks, int periodTicks, bool executeOnApplication, int maxStacks, Tag[]? effectTags,
+            Func<int, Exception, Exception?>? componentValidationError)
         {
             if (durationType == EEffectDurationType.Duration && durationTicks <= 0)
                 throw new ArgumentOutOfRangeException(nameof(durationTicks));
@@ -35,7 +42,7 @@ namespace ObFramework.Integrated.GAS.GameplayEffect
                 throw new ArgumentOutOfRangeException(nameof(maxStacks));
 
             if (executeOnApplication && periodTicks == 0)
-                throw new ArgumentException("Periodic execution requires a period.");
+                throw new ArgumentException("Periodic execution requires a period.", nameof(executeOnApplication));
 
             DurationType = durationType;
             DurationTicks = durationTicks;
@@ -52,13 +59,18 @@ namespace ObFramework.Integrated.GAS.GameplayEffect
             foreach (var tag in _effectTags)
             {
                 if (!tag.IsValid)
-                    throw new ArgumentException("Invalid effect tag.");
+                    throw new ArgumentException("Invalid effect tag.", nameof(effectTags));
             }
-            foreach (var component in _components)
+            for (int i = 0; i < _components.Length; i++)
             {
+                var component = _components[i];
                 if (component == null)
-                    throw new ArgumentException("Component cannot be null.");
-                component.Validate(this);
+                    throw new ArgumentException("Component cannot be null.", nameof(components));
+                try { component.Validate(this); }
+                catch (Exception ex) when (componentValidationError?.Invoke(i, ex) is { } located)
+                {
+                    throw located;
+                }
             }
         }
         /// <summary>

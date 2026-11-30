@@ -140,6 +140,13 @@ namespace ObFramework.Integrated.GAS
         public Effect GetEffect(int id) => _library.GetEffect(id);
         public Ability GetAbility(int id) => _library.GetAbility(id);
         public AttributeKey<float> GetAttribute(string name) => _library.GetAttribute(name);
+
+        public void RegisterConfiguration(IGASConfigRegistrar registrar)
+        {
+            if (registrar == null)
+                throw new ArgumentNullException(nameof(registrar));
+            _library.RegisterConfiguration(registrar);
+        }
         
         public void RegisterComponent(string type, Func<JObject, AEffectComponent> factory)
             => _library.RegisterComponent(type, factory);

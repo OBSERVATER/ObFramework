@@ -38,12 +38,20 @@ namespace ObFramework.Cli.Commands.Table
                 throw new SetupConfigException("modules.luban.target must not be empty.");
 
             Task<int> RunPrimary() => RunPrimaryAsync(action, root!, config, conf, lubanDll, codeDir, dataDir, dataOnly, codeOnly, ct);
-            if (string.IsNullOrEmpty(config.GasConfPath)) return await RunPrimary();
+            if (string.IsNullOrEmpty(config.GasConfPath))
+            {
+                if (!string.IsNullOrEmpty(config.GasRegistrationAssembly))
+                    throw new SetupConfigException("modules.luban.gasConfPath is required when gasRegistrationAssembly is set.");
+                return await RunPrimary();
+            }
 
             var gasConf = Resolve(config.GasConfPath);
+            var registrationAssembly = string.IsNullOrEmpty(config.GasRegistrationAssembly) ? null : Resolve(config.GasRegistrationAssembly);
+            if (registrationAssembly != null && !File.Exists(registrationAssembly))
+                throw new SetupConfigException($"GAS registration assembly not found: {registrationAssembly}");
             return await GasTableExport.RunAsync(lubanDll, root!, gasConf, codeDir, dataDir,
                 action == "generate" && !dataOnly, action == "generate" && !codeOnly,
-                Path.GetRelativePath(conf, gasConf) == "." ? null : RunPrimary, ct);
+                Path.GetRelativePath(conf, gasConf) == "." ? null : RunPrimary, registrationAssembly, ct);
         }
 
         private static async Task<int> RunPrimaryAsync(string action, string root, LubanSetupConfig config,

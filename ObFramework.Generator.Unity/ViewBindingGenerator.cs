@@ -14,7 +14,7 @@ namespace ObFramework.Generator.Unity
     [Generator]
     public sealed class ViewBindingGenerator : IIncrementalGenerator
     {
-        private const string BindingNamespace = "ObFramework.Adapter.Unity.ViewBinding";
+        private const string BindingNamespace = "ObFramework.Integrated.ViewBinding";
         private const string CoreNamespace = "ObFramework.Core.";
         private static readonly string[] ReservedCallbacks = { "OnEnable", "OnDisable", "OnDestroy" };
         private static readonly DiagnosticDescriptor InvalidController = Error("OBFV001", "Invalid view controller");
@@ -90,8 +90,8 @@ namespace ObFramework.Generator.Unity
                 return Finish();
             }
 
-            var generatedInterface = compilation.GetTypeByMetadataName($"{BindingNamespace}.IGeneratedViewBinding");
-            if (controller.AllInterfaces.Any(type => Same(type, generatedInterface)) ||
+            var generatedInterface = compilation.GetTypeByMetadataName($"{BindingNamespace}.IGeneratedViewBinding`1");
+            if (controller.AllInterfaces.Any(type => Same(type.OriginalDefinition, generatedInterface)) ||
                 HasBoundBase(controller, binding.AttributeClass))
             {
                 Report(diagnostics, InvalidController, location, $"'{controller}' already implements or inherits a generated view binding.");
@@ -253,14 +253,14 @@ namespace ObFramework.Generator.Unity
             if (!space.IsGlobalNamespace)
                 source.Append("namespace ").Append(space.ToDisplayString()).AppendLine(" {");
 
-            string generated = $"global::{BindingNamespace}.IGeneratedViewBinding";
-            string callbacks = $"global::{BindingNamespace}.GeneratedViewBinding";
+            string generated = $"global::{BindingNamespace}.IGeneratedViewBinding<{Qualified(view)}>";
+            string callbacks = "global::ObFramework.Adapter.Unity.ViewBinding.GeneratedViewBinding";
             source.Append("partial class @").Append(controller.Name).Append(" : ").Append(generated).AppendLine(" {");
             source.Append("    global::System.Type ").Append(generated).Append(".ControllerType => typeof(")
                 .Append(Qualified(controller)).AppendLine(");");
             if (uiBindings)
             {
-                source.Append("    object ").Append(generated).Append(".CreateView(global::").Append(CoreNamespace)
+                source.Append("    ").Append(Qualified(view)).Append(' ').Append(generated).Append(".CreateView(global::").Append(CoreNamespace)
                     .AppendLine("IArchitecture architecture)");
                 source.AppendLine("    {");
                 source.Append("        var view = new ").Append(Qualified(view)).Append('(')
@@ -293,7 +293,7 @@ namespace ObFramework.Generator.Unity
             }
             else
             {
-                source.Append("    object ").Append(generated).Append(".CreateView(global::").Append(CoreNamespace)
+                source.Append("    ").Append(Qualified(view)).Append(' ').Append(generated).Append(".CreateView(global::").Append(CoreNamespace)
                     .Append("IArchitecture architecture) => new ").Append(Qualified(view)).Append('(')
                     .Append(string.Join(", ", arguments)).AppendLine(");");
                 foreach (string callback in ReservedCallbacks)

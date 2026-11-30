@@ -20,16 +20,6 @@ public class ViewBindingGeneratorTest
         }
         namespace ObFramework.Adapter.Unity.ViewBinding
         {
-            [AttributeUsage(AttributeTargets.Class)]
-            public sealed class BindViewAttribute : Attribute
-            {
-                public BindViewAttribute(Type viewType, Type contractType) { }
-            }
-            public interface IGeneratedViewBinding
-            {
-                Type ControllerType { get; }
-                object CreateView(IArchitecture architecture);
-            }
             public static class GeneratedViewBinding
             {
                 public static void OnEnable(MonoBehaviour controller) { }
@@ -43,6 +33,7 @@ public class ViewBindingGeneratorTest
     public void GeneratedFactoryCreatesOneViewPerControllerWithExistingArchitectureDependencies()
     {
         const string source = """
+            using ObFramework.Integrated.ViewBinding;
             using ObFramework.Adapter.Unity.ViewBinding;
             using ObFramework.Core;
             using UnityEngine;
@@ -56,8 +47,9 @@ public class ViewBindingGeneratorTest
             {
                 protected override void Init() => RegisterSystem<IMonsterSystem, MonsterSystem>();
             }
-            public sealed class Monster
+            public sealed class Monster : IController
             {
+                public IArchitecture GetArchitecture() => throw new System.NotSupportedException();
                 public readonly IMonsterView View;
                 public readonly IMonsterSystem System;
                 public Monster(IMonsterView view, IMonsterSystem system)
@@ -77,8 +69,8 @@ public class ViewBindingGeneratorTest
                     {
                         var first = new MonsterController();
                         var second = new MonsterController();
-                        var left = (Monster)((IGeneratedViewBinding)first).CreateView(game);
-                        var right = (Monster)((IGeneratedViewBinding)second).CreateView(game);
+                        var left = (Monster)((IGeneratedViewBinding<ObFramework.Core.IController>)first).CreateView(game);
+                        var right = (Monster)((IGeneratedViewBinding<ObFramework.Core.IController>)second).CreateView(game);
                         return !ReferenceEquals(left, right) &&
                                ReferenceEquals(left.View, first) &&
                                ReferenceEquals(right.View, second) &&
@@ -109,6 +101,7 @@ public class ViewBindingGeneratorTest
         string extraConstructor, string expected, string callback = "")
     {
         var source = $$"""
+            using ObFramework.Integrated.ViewBinding;
             using ObFramework.Adapter.Unity.ViewBinding;
             using ObFramework.Core;
             using UnityEngine;

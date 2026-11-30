@@ -190,17 +190,6 @@ internal static class UnityBindingTestHarness
 
         namespace ObFramework.Adapter.Unity.ViewBinding
         {
-            [AttributeUsage(AttributeTargets.Class)]
-            public sealed class BindViewAttribute : Attribute
-            {
-                public BindViewAttribute(Type viewType, Type contractType) { }
-            }
-
-            public interface IGeneratedViewBinding
-            {
-                Type ControllerType { get; }
-                object CreateView(IArchitecture architecture);
-            }
 
             public interface IGeneratedUIBinding
             {

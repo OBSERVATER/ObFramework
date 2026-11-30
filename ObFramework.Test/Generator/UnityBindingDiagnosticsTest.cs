@@ -11,6 +11,7 @@ namespace ObFramework.Test.Generator;
 public class UnityBindingDiagnosticsTest
 {
     private const string BindingSurfaceSource = """
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Integrated.UI;
         using UnityEngine;
@@ -37,6 +38,7 @@ public class UnityBindingDiagnosticsTest
         """;
 
     private const string OrphanControllerSource = """
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using UnityEngine;
 
@@ -51,6 +53,7 @@ public class UnityBindingDiagnosticsTest
         """;
 
     private const string PlainViewControllerSource = """
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using UnityEngine;
 

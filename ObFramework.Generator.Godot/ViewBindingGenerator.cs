@@ -14,7 +14,7 @@ namespace ObFramework.Generator.Godot
     [Generator]
     public sealed class ViewBindingGenerator : IIncrementalGenerator
     {
-        private const string BindingNamespace = "ObFramework.Adapter.Godot.ViewBinding";
+        private const string BindingNamespace = "ObFramework.Integrated.ViewBinding";
         private const string CoreNamespace = "ObFramework.Core.";
 
         private static readonly DiagnosticDescriptor InvalidController = Error("OBFV001", "Invalid view controller");

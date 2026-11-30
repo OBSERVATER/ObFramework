@@ -20,6 +20,9 @@ namespace ObFramework.Cli.Commands.Config.Modules
         [SetupPath(AllowEmpty = true)]
         public string GasConfPath { get; set; } = "";
 
+        [SetupPath(AllowEmpty = true)]
+        public string GasRegistrationAssembly { get; set; } = "";
+
         public string Target { get; set; } = "client";
     }
 }

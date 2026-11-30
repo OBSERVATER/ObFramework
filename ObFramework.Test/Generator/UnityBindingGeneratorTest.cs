@@ -16,6 +16,7 @@ public class UnityBindingGeneratorTest
         using System;
         using System.Reflection;
         using System.Threading.Tasks;
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Core;
         using ObFramework.Integrated.UI;
@@ -166,7 +167,7 @@ public class UnityBindingGeneratorTest
                         SubmitButton = new UnityEngine.UI.Button(),
                         SendButton = new UnityEngine.UI.Button(),
                     };
-                    view = (ShopView)((IGeneratedViewBinding)controller).CreateView(architecture);
+                    view = (ShopView)((IGeneratedViewBinding<ObFramework.Core.IController>)controller).CreateView(architecture);
                     ((ICanSetArchitecture)view).SetArchitecture(architecture);
                     return controller;
                 }
@@ -195,7 +196,7 @@ public class UnityBindingGeneratorTest
                             SubmitButton = new UnityEngine.UI.Button(),
                             SendButton = new UnityEngine.UI.Button(),
                         };
-                        var view = (ShopView)((IGeneratedViewBinding)controller).CreateView(architecture);
+                        var view = (ShopView)((IGeneratedViewBinding<ObFramework.Core.IController>)controller).CreateView(architecture);
                         ((ICanSetArchitecture)view).SetArchitecture(architecture);
 
                         Require(controller.SendButton.interactable, "async command must start interactable");
@@ -232,6 +233,7 @@ public class UnityBindingGeneratorTest
         """;
 
     private const string HandWrittenCommandSource = """
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Core;
         using ObFramework.Integrated.UI;
@@ -273,7 +275,7 @@ public class UnityBindingGeneratorTest
                     try
                     {
                         var controller = new ManualController { ClickButton = new UnityEngine.UI.Button() };
-                        var view = (ManualView)((IGeneratedViewBinding)controller).CreateView(architecture);
+                        var view = (ManualView)((IGeneratedViewBinding<ObFramework.Core.IController>)controller).CreateView(architecture);
                         ((ICanSetArchitecture)view).SetArchitecture(architecture);
 
                         if (!controller.ClickButton.interactable) return false;
@@ -295,6 +297,7 @@ public class UnityBindingGeneratorTest
     private const string ParameterizedCommandSource = """
         using System;
         using System.Threading.Tasks;
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Core;
         using ObFramework.Integrated.UI;
@@ -369,7 +372,7 @@ public class UnityBindingGeneratorTest
                             AdjustSlider = new UnityEngine.UI.Slider(),
                             SubmitInput = new UnityEngine.UI.InputField(),
                         };
-                        var view = (ValueView)((IGeneratedViewBinding)controller).CreateView(architecture);
+                        var view = (ValueView)((IGeneratedViewBinding<ObFramework.Core.IController>)controller).CreateView(architecture);
                         ((ICanSetArchitecture)view).SetArchitecture(architecture);
 
                         Require(controller.LastNameText.text == "", "TMP_Text OneWay refresh must display an empty string property");
@@ -484,6 +487,7 @@ public class UnityBindingGeneratorTest
 
     private const string ParameterizedCanExecuteSource = """
         using System;
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Core;
         using ObFramework.Integrated.UI;
@@ -547,7 +551,7 @@ public class UnityBindingGeneratorTest
                             ToggleCommand = toggle,
                             AmountSlider = new UnityEngine.UI.Slider(),
                         };
-                        var view = (CanExecuteView)((IGeneratedViewBinding)controller).CreateView(architecture);
+                        var view = (CanExecuteView)((IGeneratedViewBinding<ObFramework.Core.IController>)controller).CreateView(architecture);
                         ((ICanSetArchitecture)view).SetArchitecture(architecture);
 
                         Require(controller.StateText.text == "7", "both generators must agree that m__state declares State");
@@ -592,6 +596,7 @@ public class UnityBindingGeneratorTest
     }
 
     private const string PlainArchitectureCommandSource = """
+        using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Core;
         using ObFramework.Integrated.UI;

@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ObFramework.Integrated.GAS.Attributes.Core;
 using ObFramework.Integrated.GAS.GameplayAbility;
@@ -18,6 +20,7 @@ namespace ObFramework.Integrated.GAS.Config
         private readonly Dictionary<string, AttributeKey<float>> _attributes = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Func<JObject, AEffectComponent>> _componentFactories = new(StringComparer.Ordinal);
         private readonly Dictionary<string, BehaviorBuilder> _behaviorFactories = new(StringComparer.Ordinal);
+        private readonly List<Action<IReadOnlyDictionary<int, EffectConfig>, IReadOnlyDictionary<int, AbilityConfig>>> _validators = new();
 
         private Dictionary<int, Effect> _effects = new();
         private Dictionary<int, Ability> _abilities = new();
@@ -39,7 +42,6 @@ namespace ObFramework.Integrated.GAS.Config
         public void RegisterAttribute(AttributeKey<float> key)
         {
             EnsureNotLoaded();
-
             _attributes.Add(key.Name, key);
         }
 
@@ -61,26 +63,51 @@ namespace ObFramework.Integrated.GAS.Config
             _behaviorFactories.Add(type, builder);
         }
 
-        // Config
+        internal void RegisterConfiguration(IGASConfigRegistrar registrar)
+        {
+            EnsureNotLoaded();
+            registrar.Register(this);
+        }
+
+        public void RegisterValidator(Action<IReadOnlyDictionary<int, EffectConfig>, IReadOnlyDictionary<int, AbilityConfig>> validator)
+        {
+            EnsureNotLoaded();
+            _validators.Add(validator ?? throw new ArgumentNullException(nameof(validator)));
+        }
+
         public void Load(IEnumerable<EffectConfig> effects, IEnumerable<AbilityConfig> abilities)
         {
             EnsureNotLoaded();
 
             var effectMap = new Dictionary<int, Effect>();
             var abilityMap = new Dictionary<int, Ability>();
+            var effectConfigs = new Dictionary<int, EffectConfig>();
+            var abilityConfigs = new Dictionary<int, AbilityConfig>();
 
             // 先构建所有 Effect
             foreach (var config in effects)
             {
-                ValidateId(config.Id);
+                ValidateId(GASConfigTable.Effect, config.Id);
+                if (!effectConfigs.TryAdd(config.Id, config))
+                    throw new GASConfigException(GASConfigTable.Effect, config.Id, "Id", "Duplicate ID.");
                 effectMap.Add(config.Id, BuildEffect(config));
             }
 
             // 再构建 Ability
             foreach (var config in abilities)
             {
-                ValidateId(config.Id);
+                ValidateId(GASConfigTable.Ability, config.Id);
+                if (!abilityConfigs.TryAdd(config.Id, config))
+                    throw new GASConfigException(GASConfigTable.Ability, config.Id, "Id", "Duplicate ID.");
                 abilityMap.Add(config.Id, BuildAbility(config, ResolveEffect));
+            }
+
+            if (_validators.Count != 0)
+            {
+                var effectRows = new ReadOnlyDictionary<int, EffectConfig>(effectConfigs);
+                var abilityRows = new ReadOnlyDictionary<int, AbilityConfig>(abilityConfigs);
+                foreach (var validate in _validators)
+                    validate(effectRows, abilityRows);
             }
 
             // 全部构建成功才提交
@@ -109,7 +136,7 @@ namespace ObFramework.Integrated.GAS.Config
         {
             if (!Enum.IsDefined(typeof(EEffectDurationType), config.DurationType))
             {
-                throw new ArgumentException($"Invalid duration type in effect {config.Id}.");
+                throw new GASConfigException(GASConfigTable.Effect, config.Id, "DurationType", "Invalid duration type.");
             }
 
             var components = new AEffectComponent[config.Components.Length];
@@ -117,35 +144,59 @@ namespace ObFramework.Integrated.GAS.Config
             for (int i = 0; i < components.Length; i++)
             {
                 var data = config.Components[i];
-                string type = Read<string>(data, "Type");
-
-                if (!_componentFactories.TryGetValue(type, out var factory))
+                try
                 {
-                    throw new InvalidOperationException($"Unknown component '{type}' in effect {config.Id}.");
+                    string type = Read<string>(data, "Type");
+                    if (!_componentFactories.TryGetValue(type, out var factory))
+                        throw new ArgumentException($"Unknown component '{type}'.", "Type");
+                    components[i] = factory(data) ?? throw new ArgumentException("Component factory returned null.", "Type");
                 }
-
-                components[i] = factory(data);
+                catch (Exception ex) when (IsInputError(ex))
+                {
+                    throw ComponentError(ex, i);
+                }
             }
 
-            return new Effect(
-                config.DurationType,
-                components,
-                config.DurationTicks,
-                config.PeriodTicks,
-                config.ExecuteOnApplication,
-                config.MaxStacks,
-                ToTags(config.EffectTags));
+            try
+            {
+                return new Effect(
+                    config.DurationType,
+                    components,
+                    config.DurationTicks,
+                    config.PeriodTicks,
+                    config.ExecuteOnApplication,
+                    config.MaxStacks,
+                    ToTags(config.EffectTags),
+                    (index, ex) => IsInputError(ex) ? ComponentError(ex, index) : null);
+            }
+            catch (Exception ex) when (IsInputError(ex))
+            {
+                throw InputError(GASConfigTable.Effect, config.Id, "DurationType", ex);
+            }
+
+            GASConfigException ComponentError(Exception ex, int index) => InputError(
+                GASConfigTable.Component, config.Id, ex is KeyNotFoundException ? "Attribute" : "Type", ex, index);
         }
 
         private Ability BuildAbility(AbilityConfig config, Func<int, Effect> getEffect)
         {
             if (!_behaviorFactories.TryGetValue(config.Behavior, out var builder))
             {
-                throw new InvalidOperationException($"Unknown behavior '{config.Behavior}' in ability {config.Id}.");
+                throw new GASConfigException(GASConfigTable.Ability, config.Id, "Behavior", $"Unknown behavior '{config.Behavior}'.");
             }
 
-            var commitEffect = config.CommitEffectId.HasValue ? getEffect(config.CommitEffectId.Value) : null;
-            var factory = builder(config.Parameters, getEffect);
+            Effect? commitEffect;
+            try { commitEffect = config.CommitEffectId.HasValue ? getEffect(config.CommitEffectId.Value) : null; }
+            catch (KeyNotFoundException ex)
+            {
+                throw InputError(GASConfigTable.Ability, config.Id, "CommitEffectId", ex);
+            }
+            Func<AAbilityBehaviour> factory;
+            try { factory = builder(config.Parameters, getEffect); }
+            catch (Exception ex) when (IsInputError(ex))
+            {
+                throw InputError(GASConfigTable.Ability, config.Id, config.Behavior == "ApplyEffect" ? "EffectId" : "Parameters", ex);
+            }
 
             return new Ability(
                 factory,
@@ -162,11 +213,17 @@ namespace ObFramework.Integrated.GAS.Config
                 throw new InvalidOperationException("GAS configuration is already loaded.");
         }
 
-        private static void ValidateId(int id)
+        private static void ValidateId(GASConfigTable table, int id)
         {
             if (id <= 0)
-                throw new ArgumentOutOfRangeException(nameof(id));
+                throw new GASConfigException(table, id, "Id", "ID must be positive.");
         }
+
+        private static bool IsInputError(Exception ex) => ex is ArgumentException or InvalidOperationException
+            or KeyNotFoundException or JsonException or FormatException or OverflowException or InvalidCastException;
+
+        private static GASConfigException InputError(GASConfigTable table, int id, string field, Exception ex, int? index = null)
+            => new(table, id, (ex as ArgumentException)?.ParamName ?? field, ex.Message, index, ex);
 
         private static Tag[] ToTags(string[] names)
         {
@@ -183,11 +240,11 @@ namespace ObFramework.Integrated.GAS.Config
             var token = data[name];
 
             if (token == null || token.Type == JTokenType.Null)
-                throw new ArgumentException($"Missing GAS parameter '{name}'.");
+                throw new ArgumentException($"Missing GAS parameter '{name}'.", name);
 
             var value = token.ToObject<T>();
 
-            return value ?? throw new ArgumentException($"Invalid GAS parameter '{name}'.");
+            return value ?? throw new ArgumentException($"Invalid GAS parameter '{name}'.", name);
         }
 
         private static T ReadOrDefault<T>(JObject data, string name, T fallback) 
@@ -198,18 +255,17 @@ namespace ObFramework.Integrated.GAS.Config
             float value = Read<float>(data, name);
 
             if (float.IsNaN(value) || float.IsInfinity(value))
-                throw new ArgumentException($"Invalid GAS number '{name}'.");
+                throw new ArgumentException($"Invalid GAS number '{name}'.", name);
 
             return value;
         }
 
         private void RegisterBuiltInComponents()
         {
-            RegisterComponent("Base", data =>
-                new BaseComponent(
-                    GetAttribute(Read<string>(data, "Attribute")),
-                    ReadFloat(data, "Value"),
-                    ReadOrDefault(data, "Periodic", false)));
+            RegisterComponent("Base", data => new BaseComponent(
+                GetAttribute(Read<string>(data, "Attribute")),
+                ReadFloat(data, "Value"),
+                ReadOrDefault(data, "Periodic", false)));
 
             RegisterComponent("Slot", data =>
             {
@@ -227,10 +283,9 @@ namespace ObFramework.Integrated.GAS.Config
             RegisterComponent("Tag", data =>
                 new TagComponent(new Tag(Read<string>(data, "Tag"))));
 
-            RegisterComponent("Cost", data =>
-                new CostComponent(
-                    GetAttribute(Read<string>(data, "Attribute")),
-                    ReadFloat(data, "Value")));
+            RegisterComponent("Cost", data => new CostComponent(
+                GetAttribute(Read<string>(data, "Attribute")),
+                ReadFloat(data, "Value")));
 
             RegisterComponent("TagRequirement", data =>
                 new TagRequirementComponent(
@@ -250,7 +305,7 @@ namespace ObFramework.Integrated.GAS.Config
                 var trigger = ReadOrDefault(data, "Trigger", ECueTrigger.OnApply);
 
                 if (!Enum.IsDefined(typeof(ECueTrigger), trigger))
-                    throw new ArgumentException("Invalid cue trigger.");
+                    throw new ArgumentException("Invalid cue trigger.", "Trigger");
 
                 return new CueComponent(new Tag(Read<string>(data, "Tag")), trigger);
             });

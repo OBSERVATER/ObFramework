@@ -12,7 +12,7 @@ namespace ObFramework.Cli.Commands.Table;
 internal static class GasTableExport
 {
     internal static async Task<int> RunAsync(string dll, string root, string conf, string codeDir,
-        string dataDir, bool code, bool data, Func<Task<int>>? runPrimary, CancellationToken ct)
+        string dataDir, bool code, bool data, Func<Task<int>>? runPrimary, string? registrationAssembly, CancellationToken ct)
     {
         var scratch = Directory.CreateTempSubdirectory("ob-gas-");
         try
@@ -20,7 +20,9 @@ internal static class GasTableExport
             var exit = await LubanRunner.StartAsync(dll, root, ct, "--conf", conf, "-t", "client", "--strict",
                 "-d", "json", "-x", "outputDataDir=" + scratch.FullName);
             if (exit != 0) return exit;
-            var files = Prepare(scratch.FullName, codeDir, dataDir, code, data);
+            ct.ThrowIfCancellationRequested();
+            using var registration = registrationAssembly == null ? null : new GasRegistrarAssembly(registrationAssembly);
+            var files = Prepare(scratch.FullName, codeDir, dataDir, code, data, registration?.CreateRegistrar());
             if (runPrimary != null)
             {
                 exit = await runPrimary();
@@ -33,79 +35,101 @@ internal static class GasTableExport
         finally { scratch.Delete(true); }
     }
 
-    private sealed record Output(string Directory, string Name, string Content);
+    internal sealed record Output(string Directory, string Name, string Content);
 
-    private static List<Output> Prepare(string source, string codeDir, string dataDir, bool code, bool data)
+    internal static List<Output> Prepare(string source, string codeDir, string dataDir, bool code, bool data,
+        IGASConfigRegistrar? registrar = null)
     {
-        JArray Read(string name) => JArray.Parse(File.ReadAllText(Path.Combine(source, name + ".json")));
+        var attributeRows = ReadRows(source, "attributes", "Attribute.xlsx/Attributes");
+        var effectRows = ReadRows(source, "effects", "Effect.xlsx/Effects");
+        var componentRows = ReadRows(source, "components", "Effect.xlsx/Components");
+        var abilityRows = ReadRows(source, "abilities", "Ability.xlsx/Abilities");
+        var locations = new Dictionary<(GASConfigTable Table, int Id, int? Index), GasRow>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var fields = new StringBuilder();
         var members = new List<string>();
         var library = new GASConfigLibrary();
-        foreach (var row in Read("attributes"))
+        foreach (var row in attributeRows)
         {
-            var key = (string)row["key"]!;
+            var key = row.GetString("key");
             if (!Regex.IsMatch(key, @"\A[A-Za-z_][A-Za-z0-9_]*\z") || key is "All" or "CombatAttributes" || !keys.Add(key))
-                throw new SetupConfigException($"Attribute.xlsx/Attributes: invalid or duplicate key '{key}'.");
+                throw row.Error("key", $"Invalid or duplicate key '{key}'.");
             library.RegisterAttribute(new AttributeKey<float>(key));
-            var comment = System.Security.SecurityElement.Escape((string?)row["comment"] ?? "");
-            foreach (var line in comment!.ReplaceLineEndings("\n").Split('\n'))
-                fields.AppendLine("    /// " + line);
-            fields.AppendLine($"    public static readonly AttributeKey<float> @{key} = new AttributeKey<float>(\"{key}\");");
-            members.Add("@" + key);
+            if (code)
+            {
+                var comment = System.Security.SecurityElement.Escape(row.GetString("comment"))!;
+                foreach (var line in comment.ReplaceLineEndings("\n").Split('\n'))
+                    fields.AppendLine("    /// " + line);
+                fields.AppendLine($"    public static readonly AttributeKey<float> @{key} = new AttributeKey<float>(\"{key}\");");
+                members.Add("@" + key);
+            }
         }
+        registrar?.Register(library);
 
         var effects = new Dictionary<int, EffectConfig>();
         var parts = new Dictionary<int, List<JObject>>();
-        foreach (var row in Read("effects"))
+        foreach (var row in effectRows)
         {
-            var id = (int)row["id"]!;
-            if (!Enum.TryParse<EEffectDurationType>((string?)row["durationType"], out var duration) || !Enum.IsDefined(duration))
-                throw new SetupConfigException($"Effect.xlsx/Effects id={id}: invalid durationType '{row["durationType"]}'.");
-            var effect = new EffectConfig { Id = id, Name = (string)row["name"]!, DurationType = duration,
-                DurationTicks = (int)row["durationTicks"]!, PeriodTicks = (int)row["periodTicks"]! };
+            var id = row.Get<int>("id");
+            if (!Enum.TryParse<EEffectDurationType>(row.GetString("durationType"), out var duration) || !Enum.IsDefined(duration))
+                throw row.Error("durationType", $"Invalid duration type '{row.GetString("durationType")}'.", $"id={id}");
+            var effect = new EffectConfig { Id = id, Name = row.GetString("name"), DurationType = duration,
+                DurationTicks = row.Get<int>("durationTicks"), PeriodTicks = row.Get<int>("periodTicks") };
             if (id <= 0 || !effects.TryAdd(id, effect))
-                throw new SetupConfigException($"Effect.xlsx/Effects: invalid or duplicate id={id}.");
+                throw row.Error("id", "Invalid or duplicate ID.", $"id={id}");
+            locations.Add((GASConfigTable.Effect, id, null), row);
             parts.Add(id, new List<JObject>());
         }
-        foreach (var row in Read("components"))
+        foreach (var row in componentRows)
         {
-            var id = (int)row["effectId"]!;
-            var key = (string)row["attribute"]!;
-            var type = (string)row["type"]!;
+            var id = row.Get<int>("effectId");
             if (!parts.TryGetValue(id, out var list))
-                throw new SetupConfigException($"Effect.xlsx/Components: unknown effectId={id}.");
-            if (!keys.Contains(key))
-                throw new SetupConfigException($"Effect.xlsx/Components effectId={id}: unknown attribute '{key}'.");
-            if (type is not ("Cost" or "Base"))
-                throw new SetupConfigException($"Effect.xlsx/Components effectId={id}: unsupported type '{type}'.");
-            list.Add(new JObject { ["Type"] = type, ["Attribute"] = key, ["Value"] = row["value"],
-                ["Periodic"] = row["periodic"] });
+                throw row.Error("effectId", $"Unknown effect ID {id}.", $"effectId={id}");
+            var component = new JObject();
+            foreach (var column in row.Data.Properties())
+            {
+                if (column.Name == "effectId")
+                    continue;
+                var field = char.ToUpperInvariant(column.Name[0]) + column.Name[1..];
+                if (component.ContainsKey(field))
+                    throw row.Error(column.Name, "Duplicate component field.", $"effectId={id}");
+                component.Add(field, column.Value);
+            }
+            locations.Add((GASConfigTable.Component, id, list.Count), row);
+            list.Add(component);
         }
         foreach (var effect in effects.Values) effect.Components = parts[effect.Id].ToArray();
         var abilities = new Dictionary<int, AbilityConfig>();
-        foreach (var row in Read("abilities"))
+        foreach (var row in abilityRows)
         {
-            var id = (int)row["id"]!;
-            int effect = (int)row["effectId"]!, cost = (int)row["commitEffectId"]!;
-            if (!effects.ContainsKey(effect))
-                throw new SetupConfigException($"Ability.xlsx/Abilities id={id}: unknown effectId={effect}.");
-            if (cost != 0 && !effects.ContainsKey(cost))
-                throw new SetupConfigException($"Ability.xlsx/Abilities id={id}: unknown commitEffectId={cost}.");
-            var ability = new AbilityConfig { Id = id, Name = (string)row["name"]!, Behavior = "ApplyEffect",
-                Parameters = new JObject { ["EffectId"] = effect }, CommitEffectId = cost == 0 ? null : cost };
+            var id = row.Get<int>("id");
+            int cost = row.Get<int>("commitEffectId");
+            int effectId = row.Get<int>("effectId");
+            var ability = new AbilityConfig { Id = id, Name = row.GetString("name"),
+                Behavior = "ApplyEffect", Parameters = new JObject { ["EffectId"] = effectId }, CommitEffectId = cost == 0 ? null : cost };
             if (id <= 0 || !abilities.TryAdd(id, ability))
-                throw new SetupConfigException($"Ability.xlsx/Abilities: invalid or duplicate id={id}.");
+                throw row.Error("id", "Invalid or duplicate ID.", $"id={id}");
+            locations.Add((GASConfigTable.Ability, id, null), row);
         }
 
-        library.Load(effects.Values, abilities.Values);
+        try { library.Load(effects.Values, abilities.Values); }
+        catch (GASConfigException ex) when (locations.TryGetValue((ex.Table, ex.Id, ex.ComponentIndex), out var row))
+        {
+            var field = row.Data.Property(ex.Field, StringComparison.OrdinalIgnoreCase)?.Name ?? ex.Field;
+            throw row.Error(field, ex.Reason, $"{(ex.Table == GASConfigTable.Component ? "effectId" : "id")}={ex.Id}");
+        }
+        catch (GASConfigException ex)
+        {
+            throw new SetupConfigException(ex.Message, ex);
+        }
+
         var files = new List<Output>();
         if (code)
         {
-            var attributes = "// <auto-generated/>\nusing ObFramework.Integrated.GAS.Attributes.Core;\n\n" +
+            var attributeCode = "// <auto-generated/>\nusing ObFramework.Integrated.GAS.Attributes.Core;\n\n" +
                 "public static class CombatAttributes\n{\n" + fields +
                 "    public static readonly AttributeKey<float>[] All = { " + string.Join(", ", members) + " };\n}\n";
-            files.Add(new(codeDir, "CombatAttributes.cs", attributes));
+            files.Add(new(codeDir, "CombatAttributes.cs", attributeCode));
             using var stream = typeof(GasTableExport).Assembly.GetManifestResourceStream("GasStarter/GasConfigCatalog.txt")!;
             using var reader = new StreamReader(stream);
             files.Add(new(codeDir, "GasConfigCatalog.cs", reader.ReadToEnd()));
@@ -116,6 +140,37 @@ internal static class GasTableExport
             files.Add(new(dataDir, "GasAbilities.json", JsonConvert.SerializeObject(abilities.Values, Formatting.Indented)));
         }
         return files;
+    }
+
+    private static GasRow[] ReadRows(string source, string file, string table)
+    {
+        try
+        {
+            var rows = JArray.Parse(File.ReadAllText(Path.Combine(source, file + ".json")));
+            return rows.Select((row, index) => new GasRow(table, index + 1, (JObject)row)).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or InvalidCastException)
+        {
+            throw new SetupConfigException($"Cannot read {table}: {ex.Message}", ex);
+        }
+    }
+
+    private sealed record GasRow(string Table, int Number, JObject Data)
+    {
+        internal T Get<T>(string field)
+        {
+            try { return (Data[field] ?? throw Error(field, "Missing value.")).ToObject<T>()!; }
+            catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or OverflowException)
+            {
+                throw Error(field, ex.Message);
+            }
+        }
+
+        internal string GetString(string field) => Data[field] is { Type: not JTokenType.Null }
+            ? Get<string>(field) : "";
+
+        internal SetupConfigException Error(string field, string reason, string? id = null) =>
+            new($"{Table} row {Number}{(id == null ? "" : " " + id)} field={field}: {reason}");
     }
 
     private static void Write(string directory, string name, string content)

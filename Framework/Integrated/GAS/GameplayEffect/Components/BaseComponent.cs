@@ -17,7 +17,7 @@ namespace ObFramework.Integrated.GAS.GameplayEffect.Components
         public override void Validate(GameplayEffect effect)
         {
             if (_periodic && effect.PeriodTicks <= 0)
-                throw new ArgumentException("Periodic component requires a period.");
+                throw new ArgumentException("Periodic component requires a period.", "Periodic");
         }
         public override void OnApply(EffectContext context)
         {
