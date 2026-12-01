@@ -5,7 +5,8 @@ package_dir=$1
 tag="v$RELEASE_VERSION"
 ref="refs/tags/$tag"
 repo="repos/$GITHUB_REPOSITORY"
-package_ids=(ObFramework ObFramework.Cli ObFramework.Adapter.Unity)
+read -r -a package_ids <<< "$RELEASE_DEPENDENCIES"
+package_ids+=(ObFramework.Cli)
 packages=()
 for id in "${package_ids[@]}"; do
   package="$package_dir/$id.$RELEASE_VERSION.nupkg"
