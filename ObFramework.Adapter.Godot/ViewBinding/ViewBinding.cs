@@ -5,6 +5,7 @@ using ObFramework.Core;
 using ObFramework.Extension.Integrated;
 using ObFramework.Integrated.Clock;
 using ObFramework.Integrated.UI;
+using ObFramework.Integrated.UI.Controls;
 
 namespace ObFramework.Adapter.Godot.ViewBinding
 {
@@ -41,6 +42,8 @@ namespace ObFramework.Adapter.Godot.ViewBinding
         {
             _view = view;
             if (_released) FinishRelease();
+            else if (Controller is IGeneratedUIBinding binding && view is AUIView uiView)
+                binding.Attach(uiView);
         }
 
         public void CompleteReady()
@@ -68,7 +71,13 @@ namespace ObFramework.Adapter.Godot.ViewBinding
 
         public void ChangeEnabled(bool enabled)
         {
-            if (_released || _requestedEnabled == enabled || (enabled && !_owner.IsReady)) return;
+            if (_released || (enabled && !_owner.IsReady)) return;
+            if (_requestedEnabled == enabled)
+            {
+                if (enabled && _ready && _notifiedEnabled)
+                    (Controller as IGeneratedUIBinding)?.RefreshBindings();
+                return;
+            }
             _requestedEnabled = enabled;
             if (_ready) ApplyEnabled(enabled);
         }
@@ -87,8 +96,17 @@ namespace ObFramework.Adapter.Godot.ViewBinding
                     var nextEnabled = _transitions.Dequeue();
                     if (nextEnabled == _notifiedEnabled || (nextEnabled && !_owner.IsReady)) continue;
                     _notifiedEnabled = nextEnabled;
-                    if (nextEnabled) (_view as IViewEnabled)?.OnViewEnabled();
-                    else (_view as IViewDisabled)?.OnViewDisabled();
+                    if (nextEnabled)
+                    {
+                        (_view as IViewEnabled)?.OnViewEnabled();
+                        if (!_released && _requestedEnabled)
+                            (Controller as IGeneratedUIBinding)?.RefreshBindings();
+                    }
+                    else
+                    {
+                        (Controller as IGeneratedUIBinding)?.SuspendBindings();
+                        (_view as IViewDisabled)?.OnViewDisabled();
+                    }
                 }
             }
             finally
@@ -146,7 +164,11 @@ namespace ObFramework.Adapter.Godot.ViewBinding
                 try { (view as IViewDisabled)?.OnViewDisabled(); }
                 catch (Exception error) { disableError = error; }
             }
-            try { (view as IDisposable)?.Dispose(); }
+            try
+            {
+                try { (Controller as IGeneratedUIBinding)?.Detach(); }
+                finally { (view as IDisposable)?.Dispose(); }
+            }
             catch (Exception error) when (disableError != null) { throw new AggregateException(disableError, error); }
             if (disableError != null) throw new AggregateException(disableError);
         }

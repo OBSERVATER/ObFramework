@@ -9,13 +9,24 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
+#if OBF_UNREAL
+namespace ObFramework.Generator.UnrealSharp
+#else
 namespace ObFramework.Generator.Godot
+#endif
 {
     [Generator]
     public sealed class ViewBindingGenerator : IIncrementalGenerator
     {
         private const string BindingNamespace = "ObFramework.Integrated.ViewBinding";
         private const string CoreNamespace = "ObFramework.Core.";
+#if OBF_UNREAL
+        private const string NativeController = "UnrealSharp.UMG.UUserWidget";
+        private const string NativeObject = "UnrealSharp.CoreUObject.UObject";
+#else
+        private const string NativeController = "Godot.Node";
+        private const string NativeObject = "Godot.GodotObject";
+#endif
 
         private static readonly DiagnosticDescriptor InvalidController = Error("OBFV001", "Invalid view controller");
         private static readonly DiagnosticDescriptor InvalidContract = Error("OBFV002", "Invalid view contract");
@@ -32,25 +43,37 @@ namespace ObFramework.Generator.Godot
                 .WithTrackingName("ViewBindingAnalysis");
 
             context.RegisterSourceOutput(controllers, static (output, result) => EmitResult(output, result));
+            var data = context.SyntaxProvider.ForAttributeWithMetadataName(
+                UIBindingSurface.DataAttributeName,
+                static (node, _) => node is VariableDeclaratorSyntax,
+                static (item, ct) => FindMissingBindView(item, ct));
+            var commands = context.SyntaxProvider.ForAttributeWithMetadataName(
+                UIBindingSurface.CommandAttributeName,
+                static (node, _) => node is VariableDeclaratorSyntax,
+                static (item, ct) => FindMissingBindView(item, ct));
+            context.RegisterSourceOutput(data, static (output, diagnostic) => Report(output, diagnostic));
+            context.RegisterSourceOutput(commands, static (output, diagnostic) => Report(output, diagnostic));
         }
 
         private static GenerationResult Analyze(GeneratorAttributeSyntaxContext item, CancellationToken ct)
         {
             var controller = (INamedTypeSymbol)item.TargetSymbol;
             var compilation = item.SemanticModel.Compilation;
+            if (compilation.GetTypeByMetadataName(NativeController) == null)
+                return new GenerationResult(controller.ToDisplayString(), null, ImmutableArray<DiagnosticResult>.Empty);
             var binding = item.Attributes[0];
             var location = binding.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation();
             var diagnostics = new List<DiagnosticResult>();
             string name = controller.ToDisplayString();
 
             if (controller.ContainingType != null || controller.Arity != 0 || controller.IsAbstract ||
-                !DerivesFrom(controller, compilation.GetTypeByMetadataName("Godot.Node")) ||
+                !DerivesFrom(controller, compilation.GetTypeByMetadataName(NativeController)) ||
                 controller.DeclaringSyntaxReferences.Any(reference =>
                     reference.GetSyntax(ct) is not ClassDeclarationSyntax declaration ||
                     !declaration.Modifiers.Any(SyntaxKind.PartialKeyword)))
             {
                 Report(diagnostics, InvalidController, location,
-                    $"'{controller}' must be a concrete, top-level, non-generic partial Node.");
+                    $"'{controller}' must be a concrete, top-level, non-generic partial {NativeController}.");
                 return Finish();
             }
 
@@ -71,10 +94,10 @@ namespace ObFramework.Generator.Godot
 
             if (view is not { TypeKind: TypeKind.Class } || view.IsAbstract || view.IsUnboundGenericType ||
                 !compilation.IsSymbolAccessibleWithin(view, controller) ||
-                DerivesFrom(view, compilation.GetTypeByMetadataName("Godot.GodotObject")))
+                DerivesFrom(view, compilation.GetTypeByMetadataName(NativeObject)))
             {
                 Report(diagnostics, InvalidView, location,
-                    $"'{view}' must be a concrete, accessible C# class outside the GodotObject hierarchy.");
+                    $"'{view}' must be a concrete, accessible C# class outside the {NativeObject} hierarchy.");
                 return Finish();
             }
 
@@ -114,10 +137,56 @@ namespace ObFramework.Generator.Godot
                 arguments.Add(expression);
             }
 
-            return Finish(BuildSource(controller, view, arguments));
+            if (!view.AllInterfaces.Any(type => Same(type, compilation.GetTypeByMetadataName($"{CoreNamespace}IController"))))
+            {
+                Report(diagnostics, InvalidView, location, $"'{view}' must implement IController.");
+                return Finish();
+            }
 
-            GenerationResult Finish(string? source = null) =>
-                new GenerationResult(name, source, diagnostics.ToImmutableArray());
+            var ui = UIBindingPlanner.Plan(compilation, controller, view, UIBindingSurface.Resolve(compilation), ct);
+            foreach (var error in ui.Diagnostics)
+                Report(diagnostics, error.Descriptor, error.Location, error.GetMessage());
+
+            return Finish(BuildSource(controller, view, arguments), ui.Plan == null ? null : UIBindingEmitter.Build(ui.Plan));
+
+            GenerationResult Finish(string? source = null, string? uiSource = null) =>
+                new GenerationResult(name, source, diagnostics.ToImmutableArray(), uiSource);
+        }
+
+        private static DiagnosticResult? FindMissingBindView(GeneratorAttributeSyntaxContext item, CancellationToken ct)
+        {
+            if (item.TargetSymbol is not IFieldSymbol field)
+                return null;
+            var type = field.ContainingType;
+            var compilation = item.SemanticModel.Compilation;
+            if (!DerivesFrom(type, compilation.GetTypeByMetadataName(NativeController)) || !UIBindingSurface.Resolve(compilation).Available)
+                return null;
+            if (type.GetAttributes().Any(attribute =>
+                    Same(attribute.AttributeClass, compilation.GetTypeByMetadataName(
+                        $"{BindingNamespace}.BindViewAttribute"))))
+                return null;
+
+            var dataAttribute = compilation.GetTypeByMetadataName(UIBindingSurface.DataAttributeName);
+            var commandAttribute = compilation.GetTypeByMetadataName(UIBindingSurface.CommandAttributeName);
+            foreach (var member in type.GetMembers().OfType<IFieldSymbol>())
+            {
+                var first = member.GetAttributes().FirstOrDefault(attribute =>
+                    Same(attribute.AttributeClass, dataAttribute) || Same(attribute.AttributeClass, commandAttribute));
+                if (first == null)
+                    continue;
+                if (!Same(member, field) || !item.Attributes.Any(attribute => Same(attribute.AttributeClass, first.AttributeClass)))
+                    return null;
+                var location = first.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation();
+                return new DiagnosticResult(UIBindingDiagnostics.MissingBindView, location,
+                    $"'{type}' declares [UIBindData]/[UIBindCommand] fields but has no [BindView(typeof(View), typeof(Contract))] attribute, so no engine binding is generated.");
+            }
+            return null;
+        }
+
+        private static void Report(SourceProductionContext output, DiagnosticResult? diagnostic)
+        {
+            if (diagnostic.HasValue)
+                output.ReportDiagnostic(diagnostic.Value.ToDiagnostic());
         }
 
         private static void EmitResult(SourceProductionContext output, GenerationResult result)
@@ -126,6 +195,8 @@ namespace ObFramework.Generator.Godot
                 output.AddSource($"{result.Name}.ViewBinding.g.cs",
                     SourceText.From(result.Source, Encoding.UTF8));
 
+            if (result.UISource != null)
+                output.AddSource($"{result.Name}.UIBinding.g.cs", SourceText.From(result.UISource, Encoding.UTF8));
             foreach (var diagnostic in result.Diagnostics)
                 output.ReportDiagnostic(diagnostic.ToDiagnostic());
         }
@@ -245,18 +316,20 @@ namespace ObFramework.Generator.Godot
         {
             public readonly string Name;
             public readonly string? Source;
+            public readonly string? UISource;
             public readonly ImmutableArray<DiagnosticResult> Diagnostics;
 
-            public GenerationResult(string name, string? source, ImmutableArray<DiagnosticResult> diagnostics)
+            public GenerationResult(string name, string? source, ImmutableArray<DiagnosticResult> diagnostics, string? uiSource = null)
             {
                 Name = name;
                 Source = source;
+                UISource = uiSource;
                 Diagnostics = diagnostics;
             }
 
             public bool Equals(GenerationResult? other) =>
                 other != null && Name == other.Name &&
-                Source == other.Source &&
+                Source == other.Source && UISource == other.UISource &&
                 Diagnostics.SequenceEqual(other.Diagnostics);
 
             public override bool Equals(object? other) => Equals(other as GenerationResult);
@@ -265,7 +338,7 @@ namespace ObFramework.Generator.Godot
             {
                 unchecked
                 {
-                    int hash = Name.GetHashCode();
+                    int hash = Name.GetHashCode() ^ (UISource?.GetHashCode() ?? 0);
                     hash = hash * 31 + (Source?.GetHashCode() ?? 0);
 
                     foreach (var diagnostic in Diagnostics)

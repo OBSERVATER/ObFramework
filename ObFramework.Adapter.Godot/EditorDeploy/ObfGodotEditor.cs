@@ -15,6 +15,7 @@ public partial class ObfGodotEditor : EditorPlugin
     private const string TablePath = "res://obf-ui.json";
     private static readonly Dictionary<string, string> Controls = new(StringComparer.Ordinal)
     {
+        ["RichTextLabel"] = "RichTextLabel", ["TextEdit"] = "TextEdit",
         ["Label"] = "Label", ["Button"] = "Button", ["LineEdit"] = "LineEdit",
         ["CheckBox"] = "CheckBox", ["CheckButton"] = "CheckButton",
         ["HSlider"] = "HSlider", ["VSlider"] = "VSlider"
@@ -77,7 +78,7 @@ public partial class ObfGodotEditor : EditorPlugin
         var sb = new StringBuilder();
         sb.AppendLine("using Godot;").AppendLine("using ObFramework.Core;")
             .AppendLine("using ObFramework.Integrated.UI;").AppendLine("using ObFramework.Adapter.Godot.UI;")
-            .AppendLine("using ObFramework.Adapter.Godot.ViewBinding;");
+            .AppendLine("using ObFramework.Integrated.ViewBinding;").AppendLine("using ObFramework.Integrated.UI.Controls;");
         if (w.Namespace.Length > 0) sb.AppendLine($"namespace {w.Namespace}").AppendLine("{");
         sb.AppendLine($"[BindView(typeof({w.View}), typeof(global::{w.Contract}))]")
             .AppendLine($"public partial class {w.Window} : AUIWindow, global::{w.Contract}").AppendLine("{")

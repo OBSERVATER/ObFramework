@@ -67,7 +67,12 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
                 new XElement(ns + "Version", new XAttribute("Condition", "'$(ManagePackageVersionsCentrally)' != 'true'"), "$(ObFrameworkPackageVersion)"),
                 new XElement(ns + "VersionOverride", new XAttribute("Condition", "'$(ManagePackageVersionsCentrally)' == 'true'"), "$(ObFrameworkPackageVersion)")));
         }
-        if ((hasRuntime || installRuntime) && !references.Contains("ObFramework.Generator"))
+        var adapterSuppliesAnalyzers = project.Elements(ns + "ItemGroup").Elements(ns + "PackageReference")
+            .Any(item => string.Equals((string?)item.Attribute("Include"), "ObFramework.Adapter.Godot", StringComparison.OrdinalIgnoreCase)
+                && !((string?)item.Attribute("ExcludeAssets") ?? (string?)item.Element(ns + "ExcludeAssets") ?? "")
+                    .Split(';').Any(asset => asset.Trim().Equals("analyzers", StringComparison.OrdinalIgnoreCase) ||
+                                            asset.Trim().Equals("all", StringComparison.OrdinalIgnoreCase)));
+        if ((hasRuntime || installRuntime) && !adapterSuppliesAnalyzers && !references.Contains("ObFramework.Generator"))
             items.Add(new XElement(ns + "Analyzer", new XAttribute("Include", "Tests/Analyzers/ObFramework.Generator.dll")));
 
         var import = new XElement(ns + "Import", new XAttribute("Label", Label), new XAttribute("Project", ManagedTestScaffold.SettingsFile));

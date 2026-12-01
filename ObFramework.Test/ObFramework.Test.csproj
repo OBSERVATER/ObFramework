@@ -25,6 +25,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../ObFramework.Generator.Godot/ObFramework.Generator.Godot.csproj" />
+    <ProjectReference Include="../ObFramework.Generator.UnrealSharp/ObFramework.Generator.UnrealSharp.csproj" />
     <ProjectReference Include="..\ObFramework.Generator.Unity\ObFramework.Generator.Unity.csproj" />
     <ProjectReference Include="..\ObFramework.Editor.Core\ObFramework.Editor.Core.csproj" />
     <ProjectReference Include="..\Framework\ObFramework.csproj" />

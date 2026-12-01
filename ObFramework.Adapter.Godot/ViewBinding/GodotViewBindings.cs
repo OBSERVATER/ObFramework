@@ -29,6 +29,8 @@ namespace ObFramework.Adapter.Godot.ViewBinding
                 throw new InvalidOperationException("Another OBF Godot view binding runtime is active.");
             _tree = tree;
             _stopping = stopping;
+            UIBindingDispatch.ConfigureMainThread(System.Environment.CurrentManagedThreadId,
+                action => Callable.From(action).CallDeferred());
             _tree.NodeAdded += OnNodeAdded;
             _tree.NodeRemoved += OnNodeRemoved;
             Current = this;
@@ -233,6 +235,7 @@ namespace ObFramework.Adapter.Godot.ViewBinding
             }
             _pending.Clear();
             Current = null;
+            UIBindingDispatch.ConfigureMainThread(-1, null);
             if (errors.Count > 0) throw new AggregateException("Godot view cleanup failed.", errors);
         }
     }

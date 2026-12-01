@@ -6,7 +6,13 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
+#if OBF_GODOT
+namespace ObFramework.Generator.Godot
+#elif OBF_UNREAL
+namespace ObFramework.Generator.UnrealSharp
+#else
 namespace ObFramework.Generator.Unity
+#endif
 {
     /// <summary>
     /// Emits the additional partial declaration of a generated Unity controller that implements
@@ -20,8 +26,19 @@ namespace ObFramework.Generator.Unity
         private const string Indent2 = Indent1 + "    ";
         private const string Indent3 = Indent2 + "    ";
         private const string Indent4 = Indent3 + "    ";
+#if OBF_GODOT || OBF_UNREAL
+        private const string BindingNamespace = "global::ObFramework.Integrated.UI.Controls";
+#if OBF_GODOT
+        private const string Runtime = "global::ObFramework.Adapter.Godot.ViewBinding.GeneratedUIBindingRuntime";
+#else
+        private const string Runtime = "global::ObFramework.Adapter.UnrealSharp.UI.GeneratedUIBindingRuntime";
+#endif
+#else
         private const string BindingNamespace = "global::ObFramework.Adapter.Unity.ViewBinding";
+        private const string Runtime = BindingNamespace + ".GeneratedUIBindingRuntime";
+#endif
 
+#if !OBF_GODOT && !OBF_UNREAL
         public static void Emit(GenerationContext context, UIBindingPlan plan)
         {
             var source = Build(plan);
@@ -29,6 +46,7 @@ namespace ObFramework.Generator.Unity
             context.AddSource(hint, SourceText.From(source, Encoding.UTF8));
         }
 
+#endif
         internal static string Build(UIBindingPlan plan)
         {
             var sb = new StringBuilder();
@@ -50,7 +68,11 @@ namespace ObFramework.Generator.Unity
             EmitFields(sb, plan);
             EmitViewProperty(sb, plan);
             EmitInterfaceImplementation(sb);
+#if OBF_GODOT || OBF_UNREAL
+            EmitPortableLifecycle(sb, plan);
+#else
             EmitLifecycleHooks(sb, plan);
+#endif
             EmitRefreshBindings(sb, plan);
             EmitReleaseBindings(sb, plan);
             EmitPropertyChangedHandler(sb, plan);
@@ -71,6 +93,10 @@ namespace ObFramework.Generator.Unity
             sb.Append(Indent2).Append("private ").Append(plan.ViewTypeExpression).AppendLine(" __view;");
             sb.Append(Indent2).AppendLine("private bool __uiBound;");
             sb.Append(Indent2).AppendLine("private bool __uiUpdating;");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent2).AppendLine("private readonly global::System.Collections.Generic.List<global::System.Action> __uiUnsubscribe = new();");
+            sb.Append(Indent2).AppendLine("private int __uiCycle;");
+#endif
             foreach (var binding in plan.Commands)
             {
                 if (!binding.HasStoredValue)
@@ -102,6 +128,24 @@ namespace ObFramework.Generator.Unity
             sb.AppendLine();
         }
 
+#if OBF_GODOT || OBF_UNREAL
+        private static void EmitPortableLifecycle(StringBuilder sb, UIBindingPlan plan)
+        {
+            const string binding = BindingNamespace + ".IGeneratedUIBinding";
+            sb.Append(Indent2).Append("void ").Append(binding)
+                .AppendLine(".Attach(global::ObFramework.Integrated.UI.AUIView view)");
+            sb.Append(Indent2).AppendLine("{");
+            sb.Append(Indent3).Append("__view = (").Append(plan.ViewTypeExpression).AppendLine(")view;");
+            sb.Append(Indent2).AppendLine("}");
+            sb.Append(Indent2).Append("void ").Append(binding).AppendLine(".SuspendBindings() => __ReleaseBindings();");
+            sb.Append(Indent2).Append("void ").Append(binding).AppendLine(".Detach()");
+            sb.Append(Indent2).AppendLine("{");
+            sb.Append(Indent3).AppendLine("try { __ReleaseBindings(); }");
+            sb.Append(Indent3).AppendLine("finally { __view = null; }");
+            sb.Append(Indent2).AppendLine("}");
+            sb.AppendLine();
+        }
+#else
         private static void EmitLifecycleHooks(StringBuilder sb, UIBindingPlan plan)
         {
             sb.Append(Indent2).Append("partial void __UIBindingCreated(").Append(plan.ViewTypeExpression)
@@ -132,6 +176,7 @@ namespace ObFramework.Generator.Unity
             sb.AppendLine();
         }
 
+#endif
         private static void EmitRefreshBindings(StringBuilder sb, UIBindingPlan plan)
         {
             var subscribesProperty = plan.Data.Count > 0;
@@ -148,8 +193,23 @@ namespace ObFramework.Generator.Unity
                 sb.Append(Indent4).AppendLine("__view.PropertyChanged += __OnViewPropertyChanged;");
             if (subscribesCommandState)
                 sb.Append(Indent4).AppendLine("__view.CommandStateChanged += __OnViewCommandStateChanged;");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent4).AppendLine("try");
+            sb.Append(Indent4).AppendLine("{");
+            foreach (var binding in plan.Data.Where(item => item.TwoWay))
+                EmitSubscription(sb, binding.FieldName, binding.HandlerMethod!, "BindChange");
+            foreach (var binding in plan.Commands)
+                EmitSubscription(sb, binding.FieldName, binding.HandlerMethod, "BindCommand");
+            sb.Append(Indent4).AppendLine("}");
+            sb.Append(Indent4).AppendLine("catch");
+            sb.Append(Indent4).AppendLine("{");
+            sb.Append(Indent4).AppendLine("    __ReleaseBindings();");
+            sb.Append(Indent4).AppendLine("    throw;");
+            sb.Append(Indent4).AppendLine("}");
+#else
             foreach (var line in SubscribeLines(plan, subscribe: true))
                 sb.Append(Indent4).AppendLine(line);
+#endif
             sb.Append(Indent3).AppendLine("}");
             foreach (var binding in plan.Data)
                 sb.Append(Indent3).Append("__").Append("RefreshData").Append(binding.MemberName).AppendLine("();");
@@ -173,6 +233,9 @@ namespace ObFramework.Generator.Unity
             sb.Append(Indent3).AppendLine("if (!__uiBound)");
             sb.Append(Indent4).AppendLine("return;");
             sb.Append(Indent3).AppendLine("__uiBound = false;");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent3).AppendLine("global::System.Threading.Interlocked.Increment(ref __uiCycle);");
+#endif
             sb.Append(Indent3).AppendLine("if (__view != null)");
             sb.Append(Indent3).AppendLine("{");
             if (subscribesProperty)
@@ -180,12 +243,29 @@ namespace ObFramework.Generator.Unity
             if (subscribesCommandState)
                 sb.Append(Indent4).AppendLine("__view.CommandStateChanged -= __OnViewCommandStateChanged;");
             sb.Append(Indent3).AppendLine("}");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent3).AppendLine("foreach (var __unsubscribe in __uiUnsubscribe)");
+            sb.Append(Indent3).AppendLine("{");
+            sb.Append(Indent4).AppendLine("try { __unsubscribe(); }");
+            sb.Append(Indent4).Append("catch (global::System.Exception __error) { ").Append(Runtime).AppendLine(".Report(__error); }");
+            sb.Append(Indent3).AppendLine("}");
+            sb.Append(Indent3).AppendLine("__uiUnsubscribe.Clear();");
+#else
             foreach (var line in SubscribeLines(plan, subscribe: false))
                 sb.Append(Indent3).AppendLine(line);
+#endif
             sb.Append(Indent2).AppendLine("}");
             sb.AppendLine();
         }
 
+#if OBF_GODOT || OBF_UNREAL
+        private static void EmitSubscription(StringBuilder sb, string field, string handler, string method)
+        {
+            sb.Append(Indent4).Append("    if (").Append(Runtime).Append(".IsValid(").Append(field)
+                .Append(")) __uiUnsubscribe.Add(").Append(Runtime).Append('.').Append(method).Append('(')
+                .Append(field).Append(", ").Append(handler).AppendLine("));");
+        }
+#else
         private static IEnumerable<string> SubscribeLines(UIBindingPlan plan, bool subscribe)
         {
             foreach (var binding in plan.Data)
@@ -243,6 +323,7 @@ namespace ObFramework.Generator.Unity
             }
         }
 
+#endif
         private static void EmitPropertyChangedHandler(StringBuilder sb, UIBindingPlan plan)
         {
             if (plan.Data.Count == 0)
@@ -286,8 +367,14 @@ namespace ObFramework.Generator.Unity
         {
             sb.Append(Indent3).AppendLine("if (!global::ObFramework.Integrated.UI.UIBindingDispatch.IsMainThread)");
             sb.Append(Indent3).AppendLine("{");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent4).AppendLine("var __cycle = global::System.Threading.Volatile.Read(ref __uiCycle);");
+            sb.Append(Indent4).Append("global::ObFramework.Integrated.UI.UIBindingDispatch.Post(() => { if (__uiBound && __cycle == __uiCycle) ")
+                .Append(repostCall).AppendLine("; });");
+#else
             sb.Append(Indent4).Append("global::ObFramework.Integrated.UI.UIBindingDispatch.Post(() => ")
                 .Append(repostCall).AppendLine(");");
+#endif
             sb.Append(Indent3).AppendLine("    return;");
             sb.Append(Indent3).AppendLine("}");
         }
@@ -358,7 +445,11 @@ namespace ObFramework.Generator.Unity
             var field = binding.FieldName;
             sb.Append(Indent2).Append("private void ").Append(binding.RefreshMethod).AppendLine("()");
             sb.Append(Indent2).AppendLine("{");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent3).Append("if (!__uiBound || __view == null || !").Append(Runtime).Append(".IsValid(").Append(field).AppendLine("))");
+#else
             sb.Append(Indent3).Append("if (__view == null || ").Append(field).AppendLine(" == null)");
+#endif
             sb.Append(Indent4).AppendLine("return;");
 
             var access = "__view." + UIBindingPlanner.EscapeIdentifier(binding.PropertyName);
@@ -366,6 +457,18 @@ namespace ObFramework.Generator.Unity
                 ? "global::System.String.Format(" + binding.FormatLiteral + ", " + access + ")"
                 : "global::System.Convert.ToString(" + access + ")";
 
+#if OBF_GODOT || OBF_UNREAL
+            var value = binding.Source switch
+            {
+                ValueSourceKind.Bool => access,
+                ValueSourceKind.Float => "(float)" + access,
+                _ => display + " ?? string.Empty",
+            };
+            sb.Append(Indent3).AppendLine("__uiUpdating = true;");
+            sb.Append(Indent3).Append("try { ").Append(Runtime).Append(".SetValue(")
+                .Append(field).Append(", ").Append(value).AppendLine("); }");
+            sb.Append(Indent3).AppendLine("finally { __uiUpdating = false; }");
+#else
             switch (binding.Control)
             {
                 case ControlKind.Text:
@@ -422,6 +525,7 @@ namespace ObFramework.Generator.Unity
                     sb.Append(Indent3).AppendLine("}");
                     break;
             }
+#endif
 
             sb.Append(Indent2).AppendLine("}");
             sb.AppendLine();
@@ -436,7 +540,11 @@ namespace ObFramework.Generator.Unity
             sb.Append(Indent2).Append("private void ").Append(binding.HandlerMethod).Append('(')
                 .Append(parameterType).AppendLine(" __value)");
             sb.Append(Indent2).AppendLine("{");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent3).AppendLine("if (!__uiBound || __uiUpdating || __view == null)");
+#else
             sb.Append(Indent3).AppendLine("if (__uiUpdating || __view == null)");
+#endif
             sb.Append(Indent4).AppendLine("return;");
             var conversion = binding.WriteConversion!;
             if (conversion.ParseStatement != null)
@@ -456,7 +564,11 @@ namespace ObFramework.Generator.Unity
 
             sb.Append(Indent2).Append("private void ").Append(binding.RefreshMethod).AppendLine("()");
             sb.Append(Indent2).AppendLine("{");
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent3).Append("if (!__uiBound || __view == null || !").Append(Runtime).Append(".IsValid(").Append(field).AppendLine("))");
+#else
             sb.Append(Indent3).Append("if (__view == null || ").Append(field).AppendLine(" == null)");
+#endif
             sb.Append(Indent4).AppendLine("return;");
 
             // Parameterized commands must be evaluated against the control's CURRENT value during a
@@ -481,8 +593,12 @@ namespace ObFramework.Generator.Unity
                 sb.Append(Indent3).AppendLine("if (__canExecute && !__command.AllowConcurrentExecutions && __command.IsRunning)");
                 sb.Append(Indent4).AppendLine("__canExecute = false;");
             }
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent3).Append(Runtime).Append(".SetInteractable(").Append(field).AppendLine(", __canExecute);");
+#else
             sb.Append(Indent3).Append("if (").Append(field).AppendLine(".interactable != __canExecute)");
             sb.Append(Indent4).Append(field).AppendLine(".interactable = __canExecute;");
+#endif
             sb.Append(Indent2).AppendLine("}");
             sb.AppendLine();
         }
@@ -497,7 +613,11 @@ namespace ObFramework.Generator.Unity
             sb.Append(Indent4).AppendLine("return;");
             // Programmatic display refresh assigns the control value; that must never look like a
             // user interaction (one Toggle can feed a [UIBindData] field and a [UIBindCommand] field).
+#if OBF_GODOT || OBF_UNREAL
+            sb.Append(Indent3).AppendLine("if (!__uiBound || __uiUpdating)");
+#else
             sb.Append(Indent3).AppendLine("if (__uiUpdating)");
+#endif
             sb.Append(Indent4).AppendLine("return;");
             if (binding.Conversion != null)
             {
@@ -509,7 +629,7 @@ namespace ObFramework.Generator.Unity
             }
 
             var dispatcher = binding.Async ? "SendAsync" : "Send";
-            sb.Append(Indent3).Append(BindingNamespace).Append(".GeneratedUIBindingRuntime.").Append(dispatcher)
+            sb.Append(Indent3).Append(Runtime).Append('.').Append(dispatcher)
                 .Append("(this, __view, ").Append(CommandConstruction(binding, dispatch: true)).AppendLine(");");
             sb.Append(Indent2).AppendLine("}");
             sb.AppendLine();
@@ -536,9 +656,17 @@ namespace ObFramework.Generator.Unity
             switch (binding.Source)
             {
                 case ValueSourceKind.Bool:
+#if OBF_GODOT || OBF_UNREAL
+                    return Runtime + ".GetValue(" + field + ")";
+#else
                     return field + ".isOn";
+#endif
                 case ValueSourceKind.Float:
+#if OBF_GODOT || OBF_UNREAL
+                    return Runtime + ".GetValue(" + field + ")";
+#else
                     return field + ".value";
+#endif
                 default:
                     return null;
             }

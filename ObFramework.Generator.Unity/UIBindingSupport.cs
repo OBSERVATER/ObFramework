@@ -7,7 +7,13 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using ObFramework.Generator.Integrated.CDE;
 
+#if OBF_GODOT
+namespace ObFramework.Generator.Godot
+#elif OBF_UNREAL
+namespace ObFramework.Generator.UnrealSharp
+#else
 namespace ObFramework.Generator.Unity
+#endif
 {
     internal static class UIBindingDiagnostics
     {
@@ -61,10 +67,16 @@ namespace ObFramework.Generator.Unity
 
     internal sealed class UIBindingSurface
     {
+#if OBF_GODOT || OBF_UNREAL
+        public const string DataAttributeName = "ObFramework.Integrated.UI.Controls.UIBindDataAttribute";
+        public const string CommandAttributeName = "ObFramework.Integrated.UI.Controls.UIBindCommandAttribute";
+        public const string GeneratedBindingInterfaceName = "ObFramework.Integrated.UI.Controls.IGeneratedUIBinding";
+#else
         public const string DataAttributeName = "ObFramework.Adapter.Unity.ViewBinding.UIBindDataAttribute";
         public const string CommandAttributeName = "ObFramework.Adapter.Unity.ViewBinding.UIBindCommandAttribute";
         public const string GeneratedBindingInterfaceName = "ObFramework.Adapter.Unity.ViewBinding.IGeneratedUIBinding";
 
+#endif
         public INamedTypeSymbol? DataAttribute;
         public INamedTypeSymbol? CommandAttribute;
         public INamedTypeSymbol? GeneratedBindingInterface;
@@ -563,7 +575,7 @@ namespace ObFramework.Generator.Unity
             if (auiView == null || !ViewSourceModel.DerivesFrom(view, auiView))
             {
                 Add(result, UIBindingDiagnostics.InvalidDeclaration, controllerLocation,
-                    $"Business view '{view}' must derive from '{AUIViewName}' to participate in Unity engine bindings.");
+                    $"Business view '{view}' must derive from '{AUIViewName}' to participate in engine control bindings.");
                 return result;
             }
 
@@ -676,7 +688,7 @@ namespace ObFramework.Generator.Unity
             if (control == ControlKind.None)
             {
                 Add(diagnostics, UIBindingDiagnostics.UnsupportedControl, location,
-                    $"Field '{controller.Name}.{field.Name}' has unsupported control type '{field.Type}'. Supported data controls: Text, TMP_Text, InputField, TMP_InputField, Toggle, Slider.");
+                    $"Field '{controller.Name}.{field.Name}' has unsupported control type '{field.Type}'. Use a supported label, text input, check box or slider.");
                 return null;
             }
 
@@ -1005,6 +1017,26 @@ namespace ObFramework.Generator.Unity
         {
             switch (fullName)
             {
+#if OBF_GODOT
+                case "Godot.Button": return ControlKind.Button;
+                case "Godot.RichTextLabel":
+                case "Godot.Label": return ControlKind.Text;
+                case "Godot.TextEdit":
+                case "Godot.LineEdit": return ControlKind.InputField;
+                case "Godot.CheckBox":
+                case "Godot.CheckButton": return ControlKind.Toggle;
+                case "Godot.Slider": return ControlKind.Slider;
+#elif OBF_UNREAL
+                case "UnrealSharp.UMG.UButton": return ControlKind.Button;
+                case "UnrealSharp.UMG.URichTextBlock":
+                case "UnrealSharp.UMG.UTextBlock": return ControlKind.Text;
+                case "UnrealSharp.UMG.UMultiLineEditableTextBox":
+                case "UnrealSharp.UMG.UMultiLineEditableText":
+                case "UnrealSharp.UMG.UEditableText":
+                case "UnrealSharp.UMG.UEditableTextBox": return ControlKind.InputField;
+                case "UnrealSharp.UMG.UCheckBox": return ControlKind.Toggle;
+                case "UnrealSharp.UMG.USlider": return ControlKind.Slider;
+#else
                 case "UnityEngine.UI.Button":
                     return ControlKind.Button;
                 case "UnityEngine.UI.Text":
@@ -1019,6 +1051,7 @@ namespace ObFramework.Generator.Unity
                     return ControlKind.TmpText;
                 case "TMPro.TMP_InputField":
                     return ControlKind.TmpInputField;
+#endif
                 default:
                     return ControlKind.None;
             }

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <LangVersion>9.0</LangVersion>
+        <Nullable>enable</Nullable>
+        <IsRoslynComponent>true</IsRoslynComponent>
+        <DefineConstants>$(DefineConstants);OBF_UNREAL</DefineConstants>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp"
+                          Version="4.3.1"
+                          PrivateAssets="all" />
+        <None Include="$(OutputPath)$(AssemblyName).dll"
+              Pack="true"
+              PackagePath="analyzers/dotnet/cs"
+              Visible="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+      <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="../ObFramework.Generator/Integrated/CDE/CdeSourceRules.cs" Link="CdeSourceRules.cs" />
+        <Compile Include="../ObFramework.Generator.Unity/UIBindingSupport.cs" Link="UIBindingSupport.cs" />
+        <Compile Include="../ObFramework.Generator.Unity/UIBindingEmitter.cs" Link="UIBindingEmitter.cs" />
+        <Compile Include="../ObFramework.Generator.Godot/ViewBindingGenerator.cs" Link="ViewBindingGenerator.cs" />
+    </ItemGroup>
+</Project>

@@ -1,6 +1,10 @@
+using ObFramework.Integrated.UI.Controls;
 using ObFramework.Adapter.UnrealSharp.Diagnostics;
 using ObFramework.Core;
+using ObFramework.Extension.Integrated;
+using ObFramework.Integrated.Clock;
 using ObFramework.Integrated.UI;
+using ObFramework.Integrated.ViewBinding;
 using UnrealSharp;
 using UnrealSharp.CoreUObject;
 using UnrealSharp.Engine;
@@ -16,7 +20,7 @@ namespace ObFramework.Adapter.UnrealSharp.UI;
 /// <c>/Game/UI/{ViewName}.{ViewName}_C</c>. It is created with <c>UObject.CreateWidget</c> on the
 /// owning <see cref="APlayerController"/>, kept alive with a <see cref="TStrongObjectPtr{T}"/> and
 /// added to the Scene/Common/Overlay canvas hierarchy provided by <see cref="UIRoot"/>. Each widget
-/// is paired with one business <see cref="AUIView"/> created by the explicit registration factory.
+/// is paired with one business <see cref="AUIView"/> created by its generated binding or registration factory.
 /// UIManager drives the business lifecycle; this adapter only creates, adds, hides and destroys
 /// native widgets.
 /// </para>
@@ -28,8 +32,7 @@ namespace ObFramework.Adapter.UnrealSharp.UI;
 /// Framework and no assembly scanning or setup.json read happens here.
 /// </para>
 /// <para>
-/// Lifecycle ownership in this phase: there is no generated UnrealSharp ViewBinding yet, so the
-/// adapter is the binding owner. It attaches the architecture to the View
+/// The adapter owns the generated control binding and the paired View. It attaches the architecture to the View
 /// (<see cref="ICanSetArchitecture.SetArchitecture"/>) and disposes the View exactly once in
 /// <see cref="Release"/>; <see cref="UIManager"/> must not dispose it independently.
 /// </para>
@@ -79,6 +82,12 @@ public class UnrealUIAdapter : IUIAdapter
 
     #region Registration
 
+    /// <summary>Registers a Widget Blueprint whose managed window declares a generated View binding.</summary>
+    public void Register<TView, TWindow>(string resourceKey)
+        where TView : AUIView
+        where TWindow : class, IUIWindow
+        => Registry.Register<TView, TWindow>(resourceKey);
+
     /// <summary>
     /// Hand-written registration of one business View. The factory is an explicit delegate, never
     /// reflection, and receives the resolved architecture. Example:
@@ -98,7 +107,6 @@ public class UnrealUIAdapter : IUIAdapter
 
     /// <summary>
     /// Non-generic registration overload matching <see cref="UIViewRegistry.Register(Type, Type, string, Func{IArchitecture, AUIView})"/>.
-    /// A factory is required because UnrealSharp has no generated ViewBinding that could construct the View.
     /// </summary>
     public void Register(Type viewType, Type windowType, string resourceKey, Func<IArchitecture, AUIView> factory)
     {
@@ -120,6 +128,7 @@ public class UnrealUIAdapter : IUIAdapter
         ct.ThrowIfCancellationRequested();
 
         var lifetime = _lifetime;
+        ConfigureBindingDispatch();
         var player = GetOwningPlayer();
         _ = GetPlayerController(player);
 
@@ -295,6 +304,7 @@ public class UnrealUIAdapter : IUIAdapter
             GetParent(root, window.Level).AddChildToCanvas(widget);
 
             view = CreateView(registration, window);
+            (window as IGeneratedUIBinding)?.Attach(view);
             EnsureLifetime(lifetime);
             ct.ThrowIfCancellationRequested();
             _windows.Add(window, new WindowState(view, handle));
@@ -305,7 +315,8 @@ public class UnrealUIAdapter : IUIAdapter
         {
             try
             {
-                view?.Dispose();
+                try { (window as IGeneratedUIBinding)?.Detach(); }
+                finally { view?.Dispose(); }
             }
             finally
             {
@@ -346,19 +357,30 @@ public class UnrealUIAdapter : IUIAdapter
         }
 
         widget.Visibility = ESlateVisibility.Visible;
+        var state = _windows[instance.Window];
+        state.Enable();
+        if (state.Enabled) (instance.Window as IGeneratedUIBinding)?.RefreshBindings();
     }
 
     /// <summary>Collapses the native widget. No business lifecycle call.</summary>
     public void Close(UIViewInstance instance)
     {
-        if (instance.Window is UUserWidget { IsDestroyed: false } widget)
-            widget.Visibility = ESlateVisibility.Collapsed;
+        try
+        {
+            (instance.Window as IGeneratedUIBinding)?.SuspendBindings();
+            if (_windows.TryGetValue(instance.Window, out var state)) state.Disable();
+        }
+        finally
+        {
+            if (instance.Window is UUserWidget { IsDestroyed: false } widget)
+                widget.Visibility = ESlateVisibility.Collapsed;
+        }
     }
 
     /// <summary>
     /// Removes the native widget from its parent and disposes the strong object handle, then disposes
-    /// the paired business View exactly once. The adapter is the binding owner in this phase because
-    /// UnrealSharp has no generated ViewBinding yet. UIManager must not dispose the View independently.
+    /// the paired business View exactly once. The adapter releases generated control subscriptions
+    /// before disposing the native and managed objects.
     /// </summary>
     public void Release(UIViewInstance instance)
     {
@@ -367,8 +389,16 @@ public class UnrealUIAdapter : IUIAdapter
 
         try
         {
-            if (instance.Window is UUserWidget { IsDestroyed: false } widget)
-                widget.RemoveFromParent();
+            try
+            {
+                try { (instance.Window as IGeneratedUIBinding)?.Detach(); }
+                finally { state.Disable(); }
+            }
+            finally
+            {
+                if (instance.Window is UUserWidget { IsDestroyed: false } widget)
+                    widget.RemoveFromParent();
+            }
         }
         finally
         {
@@ -400,17 +430,17 @@ public class UnrealUIAdapter : IUIAdapter
 
     private AUIView CreateView(UIViewRegistration registration, IUIWindow window)
     {
-        var factory = registration.Factory
-            ?? throw new InvalidOperationException(
-                $"UI view '{registration.ViewType.FullName}' is registered without a factory. UnrealSharp has no generated ViewBinding, so a Func<IArchitecture, AUIView> factory is required.");
-
         var architecture = Architecture ?? window.GetArchitecture()
             ?? throw new InvalidOperationException(
                 $"Unreal UI window '{window.GetType().FullName}' returned no architecture for view '{registration.ViewType.FullName}'.");
 
-        var view = factory(architecture)
-            ?? throw new InvalidOperationException(
-                $"The registration factory for '{registration.ViewType.FullName}' returned null.");
+        var view = registration.Factory is { } factory
+            ? factory(architecture) ?? throw new InvalidOperationException(
+                $"The registration factory for '{registration.ViewType.FullName}' returned null.")
+            : window is IGeneratedViewBinding<AUIView> source && source.ControllerType == registration.WindowType
+                ? source.CreateView(architecture)
+                : throw new InvalidOperationException(
+                    $"Window '{registration.WindowType.FullName}' needs [BindView] or an explicit registration factory for '{registration.ViewType.FullName}'.");
 
         try
         {
@@ -474,8 +504,15 @@ public class UnrealUIAdapter : IUIAdapter
             throw new InvalidOperationException("Failed to add UIRoot to the local player's screen.");
     }
 
+    private static void ConfigureBindingDispatch()
+    {
+        var context = new UnrealSynchronizationContext(NamedThread.GameThread);
+        UIBindingDispatch.ConfigureMainThread(Environment.CurrentManagedThreadId, action => context.Post(_ => action(), null));
+    }
+
     private void OnControllerChanged(APlayerController controller)
     {
+        ConfigureBindingDispatch();
         if (controller is not { IsDestroyed: false } || Root is not { Widget.IsDestroyed: false } root ||
             _owningPlayer is not { IsDestroyed: false } player || !ReferenceEquals(player.PlayerController, controller))
             return;
@@ -508,6 +545,36 @@ public class UnrealUIAdapter : IUIAdapter
         {
             View = view;
             Handle = handle;
+        }
+
+        public bool Enabled { get; private set; }
+        private bool _ticking;
+
+        public void Enable()
+        {
+            if (Enabled) return;
+            Enabled = true;
+            View.OnViewEnabled();
+            if (Enabled && !_ticking && View is IFrameTickable tick)
+            {
+                tick.Register(View);
+                _ticking = true;
+            }
+        }
+
+        public void Disable()
+        {
+            if (!Enabled) return;
+            Enabled = false;
+            try
+            {
+                if (_ticking && View is IFrameTickable tick) tick.UnRegister(View);
+            }
+            finally
+            {
+                _ticking = false;
+                View.OnViewDisabled();
+            }
         }
 
         public AUIView View { get; }

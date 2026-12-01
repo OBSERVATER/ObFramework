@@ -7,5 +7,18 @@
     <ItemGroup>
         <ProjectReference Include="../Framework/ObFramework.csproj" />
         <Compile Remove="EditorDeploy/**/*.cs" />
+        <BindingAnalyzerProject Include="../ObFramework.Generator/ObFramework.Generator.csproj;../ObFramework.Generator.Godot/ObFramework.Generator.Godot.csproj" />
+        <ProjectReference Include="@(BindingAnalyzerProject)" ReferenceOutputAssembly="false" PrivateAssets="all" />
     </ItemGroup>
+    <PropertyGroup>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackBindingAnalyzers</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+    <Target Name="PackBindingAnalyzers">
+        <MSBuild Projects="@(BindingAnalyzerProject)" Targets="GetTargetPath" RemoveProperties="TargetFramework;RuntimeIdentifier">
+            <Output TaskParameter="TargetOutputs" ItemName="_BindingAnalyzer" />
+        </MSBuild>
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="@(_BindingAnalyzer)" PackagePath="analyzers/dotnet/cs/" />
+        </ItemGroup>
+    </Target>
 </Project>

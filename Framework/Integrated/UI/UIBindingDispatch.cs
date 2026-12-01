@@ -1,5 +1,7 @@
 using System;
 using System.Threading;
+using System.Threading.Tasks;
+using ObFramework.Core;
 
 namespace ObFramework.Integrated.UI
 {
@@ -54,6 +56,18 @@ namespace ObFramework.Integrated.UI
             }
 
             post(action);
+        }
+
+        public static void Send(AUIView view, ACommand command, Action<Exception> report)
+        {
+            try { view.GetArchitecture().SendCommand(command); }
+            catch (Exception error) { report(error); }
+        }
+
+        public static async Task SendAsync(AUIView view, AAsyncCommand command, Action<Exception> report)
+        {
+            try { await view.GetArchitecture().SendCommandAsync(command); }
+            catch (Exception error) { report(error); }
         }
     }
 }

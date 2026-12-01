@@ -22,6 +22,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../Framework/ObFramework.csproj" />
+        <ProjectReference Include="../ObFramework.Generator.UnrealSharp/ObFramework.Generator.UnrealSharp.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <ProjectReference Include="../ObFramework.Generator/ObFramework.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     </ItemGroup>
 
@@ -52,11 +53,12 @@
         <MSBuild Projects="../Framework/ObFramework.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="_ObFrameworkRuntimeOutput" />
         </MSBuild>
+        <MSBuild Projects="../ObFramework.Generator.UnrealSharp/ObFramework.Generator.UnrealSharp.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)"><Output TaskParameter="TargetOutputs" ItemName="_UnrealGenerator" /></MSBuild>
         <MSBuild Projects="../ObFramework.Generator/ObFramework.Generator.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="_ObFrameworkGeneratorOutput" />
         </MSBuild>
         <PropertyGroup>
-            <NuspecProperties>version=$(PackageVersion);adapterDll=$(TargetPath);adapterDeps=$(ProjectDepsFilePath);runtimeDeps=@(_ObFrameworkRuntimeOutput->'%(RootDir)%(Directory)%(Filename).deps.json');generatorDll=@(_ObFrameworkGeneratorOutput)</NuspecProperties>
+            <NuspecProperties>version=$(PackageVersion);adapterDll=$(TargetPath);adapterDeps=$(ProjectDepsFilePath);runtimeDeps=@(_ObFrameworkRuntimeOutput->'%(RootDir)%(Directory)%(Filename).deps.json');generatorDll=@(_ObFrameworkGeneratorOutput);unrealGeneratorDll=@(_UnrealGenerator)</NuspecProperties>
         </PropertyGroup>
     </Target>
 </Project>
