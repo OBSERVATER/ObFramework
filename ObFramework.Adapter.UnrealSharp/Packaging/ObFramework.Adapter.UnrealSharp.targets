@@ -2,17 +2,33 @@
     <!-- UnrealSharp's Editor compiler compiles managed UClasses after loading collectible assemblies. -->
     <PropertyGroup>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+        <ObFrameworkUnrealSharpAdapterSources Condition="Exists('$(MSBuildThisFileDirectory)../../adapter')">true</ObFrameworkUnrealSharpAdapterSources>
         <_ObFrameworkAdapterManifest Condition="'$(UETargetType)' == '' Or '$(UETargetType)' == 'Editor'">ObFramework.LoadOrder.json</_ObFrameworkAdapterManifest>
         <_ObFrameworkAdapterManifest Condition="'$(_ObFrameworkAdapterManifest)' == ''">ObFramework.Game.LoadOrder.json</_ObFrameworkAdapterManifest>
     </PropertyGroup>
-    <ItemGroup>
+    <ItemGroup Condition="'$(ObFrameworkCompileUnrealSharpAdapter)' != 'true'">
         <None Include="$(MSBuildThisFileDirectory)$(_ObFrameworkAdapterManifest)"
               Link="ObFramework.LoadOrder.json"
               CopyToOutputDirectory="Always"
               CopyToPublishDirectory="Always" />
-        <None Include="$(MSBuildThisFileDirectory)ObFramework.Runtime.LoadOrder.json;$(MSBuildThisFileDirectory)ObFramework.deps.json;$(MSBuildThisFileDirectory)ObFramework.Adapter.UnrealSharp.deps.json"
+        <None Include="$(MSBuildThisFileDirectory)ObFramework.Runtime.LoadOrder.json;$(MSBuildThisFileDirectory)ObFramework.deps.json"
               Link="%(Filename)%(Extension)"
               CopyToOutputDirectory="PreserveNewest"
               CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(MSBuildThisFileDirectory)ObFramework.Adapter.UnrealSharp.deps.json"
+              Condition="'$(ObFrameworkUnrealSharpAdapterSources)' != 'true'"
+              Link="ObFramework.Adapter.UnrealSharp.deps.json"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
+    <ItemGroup Condition="'$(ObFrameworkCompileUnrealSharpAdapter)' == 'true'">
+        <Compile Include="$(MSBuildThisFileDirectory)../../adapter/**/*.cs" />
+    </ItemGroup>
+    <Target Name="StageUnrealSharpAdapterDeps" BeforeTargets="AssignTargetPaths"
+            Condition="'$(ObFrameworkCompileUnrealSharpAdapter)' == 'true'">
+        <ItemGroup>
+            <None Include="$(ProjectDepsFilePath)" Link="ObFramework.Adapter.UnrealSharp.deps.json"
+                  CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
 </Project>

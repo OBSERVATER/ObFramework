@@ -139,57 +139,20 @@ jobs:
             "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages" "${validation[@]}"
           dotnet pack ObFramework.Adapter.Godot/ObFramework.Adapter.Godot.csproj --configuration Release \
             "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages"
+          dotnet pack ObFramework.Adapter.UnrealSharp/ObFramework.Adapter.UnrealSharp.csproj --configuration Release \
+            "-p:Version=$RELEASE_VERSION" -p:PackUnrealSharpSources=true --output "$RUNNER_TEMP/packages"
 
       - uses: actions/upload-artifact@v7
         if: steps.version.outputs.version != ''
         with:
-          name: release-packages-managed
+          name: release-packages
           path: ${{ runner.temp }}/packages/*.nupkg
-          if-no-files-found: error
-          overwrite: true
-
-  pack-unrealsharp:
-    name: Build the UnrealSharp release package
-    needs: test
-    if: github.event_name == 'push' && needs.test.outputs.release-version != ''
-    runs-on: [self-hosted, Windows, X64, unrealsharp]
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Pack the UnrealSharp adapter
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ needs.test.outputs.release-version }}
-          UNREALSHARP_PLUGIN_DIR: ${{ vars.UNREALSHARP_PLUGIN_DIR }}
-          UNREALSHARP_REVISION: 115e6753b2f8c830f084a3e453b7ef3b1230eb33
-        run: |
-          $plugin = $env:UNREALSHARP_PLUGIN_DIR
-          if (!$plugin -or !(Test-Path -LiteralPath $plugin -PathType Container)) {
-            throw 'Set the UNREALSHARP_PLUGIN_DIR repository variable to the built UnrealSharp plugin on the release runner.'
-          }
-          $revision = git -C $plugin rev-parse HEAD
-          if ($LASTEXITCODE -ne 0 -or $revision -ne $env:UNREALSHARP_REVISION) {
-            throw "Build UnrealSharp revision $env:UNREALSHARP_REVISION for UE 5.8 on the release runner."
-          }
-          dotnet pack ObFramework.Adapter.UnrealSharp/ObFramework.Adapter.UnrealSharp.csproj --configuration Release `
-            "-p:Version=$env:RELEASE_VERSION" "-p:UnrealSharpPluginDir=$plugin" --output "$env:RUNNER_TEMP/unrealsharp-packages"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-packages-unrealsharp
-          path: ${{ runner.temp }}/unrealsharp-packages/ObFramework.Adapter.UnrealSharp.${{ needs.test.outputs.release-version }}.nupkg
           if-no-files-found: error
           overwrite: true
 
   publish:
     name: Publish GitHub Release
-    needs: [test, pack-unrealsharp]
+    needs: test
     if: github.event_name == 'push' && needs.test.outputs.release-version != ''
     runs-on: ubuntu-24.04
     permissions:
@@ -204,8 +167,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: release-packages-*
-          merge-multiple: true
+          name: release-packages
           path: ${{ runner.temp }}/packages
 
       - name: Publish the packages
@@ -231,8 +193,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: release-packages-*
-          merge-multiple: true
+          name: release-packages
           path: ${{ runner.temp }}/packages
 
       - uses: actions/setup-dotnet@v5

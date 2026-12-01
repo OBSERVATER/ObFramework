@@ -11,6 +11,11 @@
         <NuspecBasePath>$(MSBuildProjectDirectory)</NuspecBasePath>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(PackUnrealSharpSources)' == 'true'">
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <NuspecFile>Packaging/ObFramework.Adapter.UnrealSharp.Sources.nuspec</NuspecFile>
+    </PropertyGroup>
+
     <PropertyGroup Condition="'$(UnrealSharpPluginDir)' != ''">
         <UnrealSharpManagedDirectory>$([MSBuild]::NormalizePath('$(UnrealSharpPluginDir)', 'Binaries', 'Managed'))</UnrealSharpManagedDirectory>
     </PropertyGroup>
@@ -20,7 +25,7 @@
         <ProjectReference Include="../ObFramework.Generator/ObFramework.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     </ItemGroup>
 
-    <ItemGroup>
+    <ItemGroup Condition="'$(PackUnrealSharpSources)' != 'true'">
         <_UnrealSharpRuntimeAssembly Include="UnrealSharp;UnrealSharp.Binds;UnrealSharp.Core;UnrealSharp.Log;UnrealSharp.Plugins;UnrealSharp.StaticVars" />
         <_UnrealSharpCompilerAssembly Include="Newtonsoft.Json;UnrealSharp.GlueGenerator;UnrealSharp.SourceGenerators" />
         <Reference Include="@(_UnrealSharpRuntimeAssembly)">
@@ -30,7 +35,8 @@
         <Analyzer Include="@(_UnrealSharpCompilerAssembly->'$(UnrealSharpManagedDirectory)/netstandard2.0/%(Identity).dll')" />
     </ItemGroup>
 
-    <Target Name="ValidateUnrealSharpReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Target Name="ValidateUnrealSharpReferences" BeforeTargets="ResolveAssemblyReferences"
+            Condition="'$(PackUnrealSharpSources)' != 'true'">
         <Error Condition="'$(UnrealSharpPluginDir)' == ''"
                Text="Set UnrealSharpPluginDir to the UnrealSharp plugin directory for the target Unreal Engine 5.8 project." />
         <ItemGroup>

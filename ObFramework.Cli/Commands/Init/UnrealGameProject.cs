@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Microsoft.Win32;
 using ObFramework.Cli.Unity;
@@ -36,14 +37,25 @@ internal sealed class UnrealGameProject
     }
 
     public string ManagedOutput => Path.Combine(_root, "Binaries", "Managed", "net10.0");
+    public string AdapterDirectory
+    {
+        get
+        {
+            var candidate = Path.Combine(_root, "ObFramework");
+            var relative = Path.GetRelativePath(candidate, _scriptDirectory);
+            return Path.IsPathRooted(relative) || relative == ".." ||
+                relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                ? candidate
+                : Path.Combine(_root, "ObFramework.UnrealSharp");
+        }
+    }
+
     public string DefaultManagedProject => Path.Combine(_scriptDirectory, "Managed" + _name, "Managed" + _name + ".csproj");
 
     public string FindOrCreateManagedProject(InitContext context)
     {
-        if (!File.Exists(Path.Combine(_pluginDirectory, "UnrealSharp.Shared.props")) ||
-            !File.Exists(Path.Combine(_pluginDirectory, "Binaries", "Managed", "net10.0", "UnrealSharp.dll")))
-            throw new InvalidOperationException($"Build UnrealSharp in '{_pluginDirectory}' before running ob init.");
         _automationTool = FindAutomationTool(context.UnrealEngineRoot);
+        EnsurePlugin(context);
 
         var existing = FindManagedProject(context);
         if (existing != null) return existing;
@@ -95,8 +107,9 @@ internal sealed class UnrealGameProject
     private void RunAutomation(InitContext context, string command, params string[] options)
     {
         var automation = _automationTool ??= FindAutomationTool(context.UnrealEngineRoot);
-        ToolProcess.Run("dotnet", [automation, command, $"-ScriptDir={_root}", $"-ScriptsForProject={_project}",
-                $"-Project={_project}", .. options], Path.GetDirectoryName(automation)!, context.CancellationToken);
+        ToolProcess.RunWithEnvironment("dotnet", [automation, command, $"-ScriptDir={_root}", $"-ScriptsForProject={_project}",
+                $"-Project={_project}", .. options], Path.GetDirectoryName(automation)!, context.CancellationToken,
+            AutomationEnvironment());
     }
 
     private bool IsGameProject(string path)
@@ -115,6 +128,114 @@ internal sealed class UnrealGameProject
         var project = XDocument.Load(path).Root;
         return project != null && !project.Descendants().Any(property => property.Name.LocalName == "IsEditorOnly" &&
             string.Equals(property.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase));
+    }
+
+
+    private const string PluginOrigin = "https://github.com/UnrealSharp/UnrealSharp.git";
+    private static readonly string[] ManagedPrerequisites =
+    [
+        "net10.0/UnrealSharp.dll", "net10.0/UnrealSharp.Binds.dll", "net10.0/UnrealSharp.Core.dll",
+        "net10.0/UnrealSharp.Log.dll", "net10.0/UnrealSharp.Plugins.dll", "net10.0/UnrealSharp.StaticVars.dll",
+        "netstandard2.0/Newtonsoft.Json.dll", "netstandard2.0/UnrealSharp.GlueGenerator.dll",
+        "netstandard2.0/UnrealSharp.SourceGenerators.dll"
+    ];
+
+    private void EnsurePlugin(InitContext context)
+    {
+        var descriptor = Path.Combine(_pluginDirectory, "UnrealSharp.uplugin");
+        if (!File.Exists(descriptor))
+        {
+            if (File.Exists(_pluginDirectory) ||
+                (Directory.Exists(_pluginDirectory) && Directory.EnumerateFileSystemEntries(_pluginDirectory).Any()))
+                throw new InvalidOperationException($"'{_pluginDirectory}' exists without UnrealSharp.uplugin. Complete the UnrealSharp checkout there.");
+
+            Console.WriteLine("Init: installing UnrealSharp.");
+            var parent = Path.GetDirectoryName(_pluginDirectory)!;
+            Directory.CreateDirectory(parent);
+            var temporary = Path.Combine(_root, ".obf-unrealsharp-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temporary);
+            try
+            {
+                ToolProcess.Run("git", ["clone", "--depth=1", "--", PluginOrigin, temporary], _root, context.CancellationToken);
+                if (!File.Exists(Path.Combine(temporary, "UnrealSharp.uplugin")))
+                    throw new InvalidOperationException("The UnrealSharp checkout did not contain UnrealSharp.uplugin.");
+                if (Directory.Exists(_pluginDirectory)) Directory.Delete(_pluginDirectory);
+                Directory.Move(temporary, _pluginDirectory);
+            }
+            finally
+            {
+                if (Directory.Exists(temporary)) Directory.Delete(temporary, recursive: true);
+            }
+        }
+
+        if (!File.Exists(Path.Combine(_pluginDirectory, "UnrealSharp.Shared.props")))
+            throw new InvalidOperationException($"The UnrealSharp checkout at '{_pluginDirectory}' is missing UnrealSharp.Shared.props.");
+
+        var platform = OperatingSystem.IsWindows() ? "Win64" :
+            OperatingSystem.IsMacOS() ? "Mac" :
+            throw new InvalidOperationException("UnrealSharp initialization supports Windows and macOS.");
+        var nativeManifest = Path.Combine(_pluginDirectory, "Binaries", platform, "UnrealEditor.modules");
+        var ready = File.Exists(nativeManifest) && HasManagedPrerequisites();
+        EnablePlugin(addIfMissing: !ready);
+        if (ready) return;
+
+        Console.WriteLine("Init: building UnrealSharp and generating UE bindings.");
+        var ubt = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_automationTool)!, "..", "UnrealBuildTool", "UnrealBuildTool.dll"));
+        var sourceDirectory = Path.Combine(_root, "Source");
+        var conventionalTarget = Path.Combine(sourceDirectory, _name + "Editor.Target.cs");
+        var target = File.Exists(conventionalTarget) ? conventionalTarget : Directory.Exists(sourceDirectory)
+            ? Directory.EnumerateFiles(sourceDirectory, "*Editor.Target.cs").Order(StringComparer.Ordinal).FirstOrDefault()
+            : null;
+        var editor = target == null ? "UnrealEditor" : Path.GetFileName(target)[..^".Target.cs".Length];
+        ToolProcess.RunWithEnvironment("dotnet",
+            [ubt, editor, platform, "Development", $"-Project={_project}", "-WaitMutex"],
+            _root, context.CancellationToken, AutomationEnvironment(), TimeSpan.FromMinutes(45));
+
+        // An incremental native build can reuse existing generated bindings without rebuilding the managed DLLs.
+        if (!HasManagedPrerequisites())
+            RunAutomation(context, "BuildSolution", $"-Folders={Path.Combine(_pluginDirectory, "Managed", "UnrealSharp")}",
+                "-TargetConfiguration=Development");
+        if (!File.Exists(nativeManifest) || !HasManagedPrerequisites())
+            throw new InvalidOperationException($"UnrealSharp build did not produce its native modules and managed bindings in '{_pluginDirectory}'.");
+    }
+
+    private IReadOnlyDictionary<string, string>? AutomationEnvironment()
+    {
+        var directory = Path.GetDirectoryName(_automationTool)!;
+        // Installed UE 5.8 may lack the generated UE5Rules project used by UnrealSharp to choose its AutomationTool framework.
+        return File.Exists(Path.Combine(directory, "AutomationUtils", "net10.0", "AutomationUtils.Automation.dll"))
+            ? new Dictionary<string, string> { ["UE5Rules_DefineConstants"] = "UE_5_8_OR_LATER" }
+            : null;
+    }
+
+    private bool HasManagedPrerequisites() => ManagedPrerequisites.All(file =>
+        File.Exists(Path.Combine(_pluginDirectory, "Binaries", "Managed", file)));
+
+    private void EnablePlugin(bool addIfMissing)
+    {
+        var document = JsonNode.Parse(File.ReadAllText(_project))?.AsObject()
+            ?? throw new InvalidOperationException($"Unable to read Unreal project '{_project}'.");
+        var plugins = document["Plugins"]?.AsArray();
+        var entry = plugins?.OfType<JsonObject>().FirstOrDefault(plugin =>
+            string.Equals((string?)plugin["Name"], "UnrealSharp", StringComparison.OrdinalIgnoreCase));
+
+        if (entry != null)
+        {
+            if ((bool?)entry["Enabled"] == true) return;
+            entry["Enabled"] = true;
+        }
+        else
+        {
+            if (!addIfMissing) return;
+            if (plugins == null)
+            {
+                plugins = new JsonArray();
+                document["Plugins"] = plugins;
+            }
+            plugins.Add(new JsonObject { ["Name"] = "UnrealSharp", ["Enabled"] = true });
+        }
+
+        ManagedTestScaffold.WriteText(_project, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), overwrite: true);
     }
 
     private string FindAutomationTool(string? specifiedRoot)

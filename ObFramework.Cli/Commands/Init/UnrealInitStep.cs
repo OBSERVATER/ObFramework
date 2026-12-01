@@ -35,15 +35,17 @@ internal sealed class UnrealInitStep : IPipelineStep<InitContext>
         var csproj = project.FindOrCreateManagedProject(context);
         context.Source ??= ReadProjectFeed(csproj);
         var scaffold = CreateTestScaffold(context, csproj);
+        var adapterVersion = version.ToNormalizedString();
+        UnrealAdapterProject.Install(context, project.AdapterDirectory, csproj, adapterVersion);
+        AddPackageReference(csproj, adapterVersion, explicitVersion: true, context.Source);
         scaffold.InstallBusinessSource();
-        AddPackageReference(csproj, version.ToNormalizedString(), context.HasExplicitPackageVersion, context.Source);
         InstallLauncher(Path.GetDirectoryName(csproj)!);
         project.BuildManagedProjects(context);
 
         var adapter = Path.Combine(project.ManagedOutput, PackageId + ".dll");
         var manifest = Path.Combine(project.ManagedOutput, "ObFramework.LoadOrder.json");
         if (!File.Exists(adapter) || !File.Exists(manifest))
-            throw new InvalidOperationException($"The UnrealSharp package must stage '{adapter}' and '{manifest}'. Check the package version and build output.");
+            throw new InvalidOperationException($"The UnrealSharp build must stage '{adapter}' and '{manifest}'. Check the package version and build output.");
 
         scaffold.InstallTests(context, ManagedTestScaffold.ReadRestoredRuntimeVersion(csproj));
 

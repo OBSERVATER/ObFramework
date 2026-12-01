@@ -5,7 +5,11 @@ namespace ObFramework.Cli.Unity;
 internal static class ToolProcess
 {
     public static string Run(string executable, IEnumerable<string> arguments, string workingDirectory,
-        CancellationToken ct, TimeSpan? timeout = null)
+        CancellationToken ct, TimeSpan? timeout = null) =>
+        RunWithEnvironment(executable, arguments, workingDirectory, ct, null, timeout);
+
+    internal static string RunWithEnvironment(string executable, IEnumerable<string> arguments, string workingDirectory,
+        CancellationToken ct, IReadOnlyDictionary<string, string>? environment, TimeSpan? timeout = null)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -13,6 +17,8 @@ internal static class ToolProcess
             RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        if (environment != null)
+            foreach (var (key, value) in environment) start.Environment[key] = value;
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"Cannot start {executable}.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();

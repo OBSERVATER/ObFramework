@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Label="ObFrameworkUnrealSharpAdapter">
+    <ObFrameworkCompileUnrealSharpAdapter>true</ObFrameworkCompileUnrealSharpAdapter>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <PackageId>ObFramework.UnrealSharp.LocalAdapter</PackageId>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UnrealSharpPluginDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'Plugins', 'UnrealSharp'))</UnrealSharpPluginDir>
+  </PropertyGroup>
+  <Import Project="$(UnrealSharpPluginDir)UnrealSharp.Shared.props" />
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants Condition="'$(UETargetType)' == 'Editor'">$(DefineConstants);WITH_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ObFramework.Adapter.UnrealSharp" ExcludeAssets="analyzers" />
+    <Reference Include="UnrealSharp.StaticVars">
+      <HintPath>$(UnrealSharpPluginDir)Binaries/Managed/$(TargetFramework)/UnrealSharp.StaticVars.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="RequireUnrealSharpAdapterSources" BeforeTargets="CoreCompile"
+          Condition="'$(ObFrameworkUnrealSharpAdapterSources)' != 'true'">
+    <Error Text="This project requires a source package of ObFramework.Adapter.UnrealSharp. Run ob init with a matching CLI or select a source package with --package-version." />
+  </Target>
+</Project>
