@@ -47,7 +47,8 @@
                Text="UnrealSharp build input '%(_UnrealSharpRequiredFile.Identity)' is missing. Build the target project's UnrealSharp plugin before building this adapter." />
     </Target>
 
-    <Target Name="SetUnrealSharpNuspecProperties" BeforeTargets="GenerateNuspec">
+    <!-- NuGet reads the nuspec to calculate package output paths before running GenerateNuspec. -->
+    <Target Name="SetUnrealSharpNuspecProperties" BeforeTargets="_GetOutputItemsFromPack;GenerateNuspec">
         <MSBuild Projects="../Framework/ObFramework.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
             <Output TaskParameter="TargetOutputs" ItemName="_ObFrameworkRuntimeOutput" />
         </MSBuild>
