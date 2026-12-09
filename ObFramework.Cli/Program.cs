@@ -2,7 +2,6 @@ using ObFramework.Cli.Core;
 using System.Text;
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Init;
-using ObFramework.Cli.Commands.Table;
 using ObFramework.Cli.Commands.Update;
 
 namespace ObFramework.Cli
@@ -19,8 +18,6 @@ namespace ObFramework.Cli
 
             ConfigCliModule.Register(cli);
             InitCliModule.Register(cli);
-            TableCliModule.Register(cli);
-            Deployment.UnityDeployCliModule.Register(cli);
 
             // 非交互模式：直接执行后退出
             if (args.Length > 0)

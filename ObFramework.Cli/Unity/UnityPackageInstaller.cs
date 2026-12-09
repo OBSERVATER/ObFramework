@@ -34,9 +34,12 @@ internal static class UnityPackageInstaller
                 new XElement("NuGetAudit", "false"), new XElement("RestorePackagesPath", Path.Combine(root, ".obf/cache"))),
             new XElement("ItemGroup", references.Select(x => new XElement("PackageReference",
                 new XAttribute("Include", x.Key), new XAttribute("Version", $"[{x.Value}]")))))).Save(project);
-        ToolProcess.Run("dotnet", new[] { "restore", project, "--configfile", layout.Config,
+        ToolProcess.Run("dotnet",
+        [
+            "restore", project, "--configfile", layout.Config,
             "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false",
-            "-p:DirectoryPackagesPropsPath=", "-p:ManagePackageVersionsCentrally=false", "-p:ArtifactsPath=", "--verbosity", "minimal" }, root, ct);
+            "-p:DirectoryPackagesPropsPath=", "-p:ManagePackageVersionsCentrally=false", "-p:ArtifactsPath=", "--verbosity", "minimal"
+        ], root, ct);
         using var assets = JsonDocument.Parse(File.ReadAllText(Path.Combine(work, "obj/project.assets.json")));
         var resolved = assets.RootElement.GetProperty("libraries").EnumerateObject()
             .Where(x => x.Value.GetProperty("type").GetString() == "package")
@@ -58,9 +61,12 @@ internal static class UnityPackageInstaller
         var tools = Path.Combine(root, ".obf/tools/nugetforunity", UnityProject.NuGetForUnityVersion, "net8.0");
         var executable = Path.Combine(tools, OperatingSystem.IsWindows() ? "nugetforunity.exe" : "nugetforunity");
         if (!File.Exists(executable))
-            ToolProcess.Run("dotnet", new[] { "tool", "install", "NuGetForUnity.Cli", "--version", UnityProject.NuGetForUnityVersion, "--framework", "net8.0",
-                "--tool-path", tools, "--configfile", layout.Config }, root, ct);
-        ToolProcess.Run(executable, new[] { "restore", root }, root, ct);
+            ToolProcess.Run("dotnet",
+            [
+                "tool", "install", "NuGetForUnity.Cli", "--version", UnityProject.NuGetForUnityVersion, "--framework", "net8.0",
+                "--tool-path", tools, "--configfile", layout.Config
+            ], root, ct);
+        ToolProcess.Run(executable, ["restore", root], root, ct);
         Console.WriteLine($"Init: restored {resolved.Count} NuGet packages (ObFramework {version}).");
     }
 }

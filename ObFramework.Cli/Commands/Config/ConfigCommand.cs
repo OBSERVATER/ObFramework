@@ -101,9 +101,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
             filePath ??= Path.Combine(workingDirectory, SetupJsonDocument.DefaultFileName);
         }
 
-        var document = fileExists
-            ? SetupJsonDocument.Load(filePath!)
-            : SetupJsonDocument.Create(filePath!);
+        var document = fileExists ? SetupJsonDocument.Load(filePath!) : SetupJsonDocument.Create(filePath!);
 
         if (overviewRequested)
         {

@@ -7,7 +7,7 @@ namespace ObFramework.Cli.Commands.Init
     internal sealed class LubanReleaseInstaller : IDisposable
     {
         private const string Version = "v5.1.0";
-        private const string ReleaseDownload = "https://github.com/focus-creative-games/luban/releases/download/" + Version + "/";
+        private const string ReleaseDownload = $"https://github.com/focus-creative-games/luban/releases/download/{Version}/";
         private const string Marker = ".obf-luban-version";
         private readonly HttpClient _http;
         private readonly bool _ownsHttp;

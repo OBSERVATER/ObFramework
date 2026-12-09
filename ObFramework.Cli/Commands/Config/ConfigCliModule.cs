@@ -32,8 +32,7 @@ namespace ObFramework.Cli.Commands.Config
         /// <summary>Explicit per-package module registration (this is the whole "module catalog").</summary>
         public static void RegisterBuiltInModules(ModuleConfigRegistry registry)
         {
-            if (registry == null)
-                throw new ArgumentNullException(nameof(registry));
+            ArgumentNullException.ThrowIfNull(registry);
 
             registry.Register<UnitySetupConfig>("unity", "unity");
             registry.Register<LubanSetupConfig>("luban", "luban");
@@ -43,9 +42,7 @@ namespace ObFramework.Cli.Commands.Config
         /// <summary>Registers <c>ob config</c> through the existing <c>CliModule.InjectCommand&lt;T&gt;</c> extension point.</summary>
         public static void Register(CliModule cli)
         {
-            if (cli == null)
-                throw new ArgumentNullException(nameof(cli));
-
+            ArgumentNullException.ThrowIfNull(cli);
             cli.InjectCommand<ConfigCommand>(CommandName);
         }
     }

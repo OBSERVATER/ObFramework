@@ -1,5 +1,7 @@
 ﻿using ObFramework.Cli.Commands;
+using ObFramework.Cli.Commands.Plugin;
 using ObFramework.Cli.Commands.Reference;
+using ObFramework.Cli.Commands.Table;
 using ObFramework.Cli.Commands.Update;
 using Spectre.Console.Cli;
 
@@ -53,11 +55,19 @@ namespace ObFramework.Cli.Core
                 config.AddCommand<DoctorCommand>("doctor")
                     .WithDescription("diagnostics if project initialized normally.")
                     .WithData(_session);
+                config.AddCommand<PluginCommand>("plugin")
+                    .WithDescription("Manage project plugins")
+                    .WithData(_session);
+                config.AddCommand<TableCommand>("table")
+                    .WithDescription("Manage Game Config")
+                    .WithData(_session);
+                config.AddCommand<UnityCommand>("unity")
+                    .WithDescription("unity reference setting,can only use in unity project")
+                    .WithData(_session);
             });
 
             _initialized = true;
         }
-
         public void InjectCommand<T>(string name) where T : class, ICommand
         {
             if (!_initialized || _started)

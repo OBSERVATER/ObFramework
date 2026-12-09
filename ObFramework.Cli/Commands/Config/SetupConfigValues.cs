@@ -94,8 +94,7 @@ namespace ObFramework.Cli.Commands.Config
         /// <summary>Describes the writable/readable properties of a configuration instance for display.</summary>
         public static IReadOnlyList<SetupConfigPropertyValue> Describe(object config)
         {
-            if (config == null)
-                throw new ArgumentNullException(nameof(config));
+            ArgumentNullException.ThrowIfNull(config);
 
             var properties = new List<SetupConfigPropertyValue>();
             foreach (var property in config.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))

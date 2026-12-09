@@ -71,8 +71,7 @@ namespace ObFramework.Cli.Deployment
         /// <summary>Creates an explicit plan for the supplied files using the default manifest settings.</summary>
         public static DeploymentManifest ForFiles(IEnumerable<DeployableFile> files)
         {
-            if (files == null)
-                throw new ArgumentNullException(nameof(files));
+            ArgumentNullException.ThrowIfNull(files);
 
             return new DeploymentManifest { Files = new List<DeployableFile>(files) };
         }
@@ -101,8 +100,7 @@ namespace ObFramework.Cli.Deployment
         /// <summary>Reads <c>deploy-manifest.json</c> from a deployable resource source.</summary>
         public static DeploymentManifest LoadFromSource(IDeployableFileSource source)
         {
-            if (source == null)
-                throw new ArgumentNullException(nameof(source));
+            ArgumentNullException.ThrowIfNull(source);
 
             if (!source.TryRead(DefaultSourceFileName, out var content))
                 throw new DeploymentException(
@@ -133,8 +131,7 @@ namespace ObFramework.Cli.Deployment
         /// </summary>
         public IReadOnlyList<DeployableFile> ResolveFiles(IDeployableFileSource source)
         {
-            if (source == null)
-                throw new ArgumentNullException(nameof(source));
+            ArgumentNullException.ThrowIfNull(source);
 
             var resolved = new List<DeployableFile>();
             var mappedSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

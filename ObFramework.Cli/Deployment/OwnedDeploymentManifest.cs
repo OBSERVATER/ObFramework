@@ -36,8 +36,7 @@ namespace ObFramework.Cli.Deployment
         /// <summary>Creates a deterministic owned manifest from the supplied files.</summary>
         public static OwnedDeploymentManifest ForFiles(IEnumerable<OwnedDeploymentFile> files)
         {
-            if (files == null)
-                throw new ArgumentNullException(nameof(files));
+            ArgumentNullException.ThrowIfNull(files);
 
             return new OwnedDeploymentManifest
             {
@@ -149,8 +148,7 @@ namespace ObFramework.Cli.Deployment
     {
         public static string ComputeSha256(byte[] content)
         {
-            if (content == null)
-                throw new ArgumentNullException(nameof(content));
+            ArgumentNullException.ThrowIfNull(content);
 
             return Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
         }

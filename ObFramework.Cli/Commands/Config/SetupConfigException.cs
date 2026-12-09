@@ -10,13 +10,11 @@ namespace ObFramework.Cli.Commands.Config
     /// </summary>
     public sealed class SetupConfigException : Exception
     {
-        public SetupConfigException(string message)
-            : base(message)
+        public SetupConfigException(string message) : base(message)
         {
         }
 
-        public SetupConfigException(string message, Exception innerException)
-            : base(message, innerException)
+        public SetupConfigException(string message, Exception innerException) : base(message, innerException)
         {
         }
     }

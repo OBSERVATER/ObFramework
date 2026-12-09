@@ -31,23 +31,6 @@ namespace ObFramework.Cli.Commands.Config
             return registration;
         }
 
-        /// <summary>Runtime-typed variant of <see cref="Register{TConfig}"/>.</summary>
-        public SetupConfigRegistration Register(Type configType, string moduleName, string sectionName)
-        {
-            var registration = new SetupConfigRegistration(moduleName, sectionName, configType);
-            Add(registration);
-            return registration;
-        }
-
-        /// <summary>Registers a package provided <see cref="ISetupConfigModule"/>.</summary>
-        public SetupConfigRegistration Register(ISetupConfigModule module)
-        {
-            if (module == null)
-                throw new ArgumentNullException(nameof(module));
-
-            return Register(module.ConfigType, module.ModuleName, module.SectionName);
-        }
-
         /// <summary>
         /// Looks a module up by CLI module name first, then by section name (so
         /// <c>ob config unity</c> and <c>--set</c> diagnostics accept either spelling).

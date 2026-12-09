@@ -37,6 +37,8 @@
 		<EmbeddedResource Include="..\ObFramework.Adapter.Unity\EditorDeploy\**\*"
 						  LogicalName="ObFramework.Cli.UnityEditorDeploy/%(RecursiveDir)%(Filename)%(Extension)"
 						  WithCulture="false" />
+        <EmbeddedResource Include="..\Framework\Integrated\*\manifest.json"
+                          LogicalName="ObFramework.Cli.BuiltinManifests.%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
   <Target Name="EmbedObfUnityGeneratorAnalyzer" BeforeTargets="AssignTargetPaths">
     <Error Condition="!$([System.IO.File]::Exists('$(ObfUnityGeneratorDll)'))"
@@ -54,11 +56,6 @@
       <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
       <PackageReference Include="SharpCompress" Version="0.50.9" />
       <PackageReference Include="NuGet.Versioning" Version="7.0.0" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Config\" />
-      <Folder Include="Init\" />
     </ItemGroup>
 
     <ItemGroup>

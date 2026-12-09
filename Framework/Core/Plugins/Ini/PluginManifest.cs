@@ -4,17 +4,17 @@ namespace ObFramework.Core.Plugins.Ini
 {
     public sealed class PluginManifest
     {
-        public int SchemaVersion { get; set; }
-        public string Id { get; set; }
-        public string Name { get; set; }
-        public string Version { get; set; }
+        public int SchemaVersion { get; set; } = 1;
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Version { get; set; } = string.Empty;
         public EPayloadType PayloadType { get; set; }
         public EEngineKind Engine { get; set; }
-        public string EntryType { get; set; }
-        public string Assembly { get; set; }
-        public string[] Dependencies { get; set; }
+        public string EntryType { get; set; } = string.Empty;
+        public string Assembly { get; set; } = string.Empty;
+        public string[] Dependencies { get; set; } = System.Array.Empty<string>();
         public int LoadOrder { get; set; }
-        public Dictionary<string, string> DefaultConfigs { get; set; }
+        public Dictionary<string, string> DefaultConfigs { get; set; } = new Dictionary<string, string>();
     }
 
     public enum EPayloadType { SourceCode, DLL }

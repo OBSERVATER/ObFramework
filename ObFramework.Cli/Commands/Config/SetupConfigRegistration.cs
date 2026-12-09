@@ -51,11 +51,9 @@ namespace ObFramework.Cli.Commands.Config
         /// </summary>
         public SetupPathNormalizationResult NormalizePaths(string absoluteRoot, object config)
         {
-            if (config == null)
-                throw new ArgumentNullException(nameof(config));
+            ArgumentNullException.ThrowIfNull(config);
             if (!ConfigType.IsInstanceOfType(config))
-                throw new ArgumentException(
-                    $"Configuration instance must be of type '{ConfigType.FullName}'.", nameof(config));
+                throw new ArgumentException($"Configuration instance must be of type '{ConfigType.FullName}'.", nameof(config));
 
             var errors = new List<string>();
             var paths = new List<SetupPathValue>();
@@ -137,8 +135,7 @@ namespace ObFramework.Cli.Commands.Config
         /// </summary>
         public IReadOnlyList<SetupPathValue> ReadPathValues(object config)
         {
-            if (config == null)
-                throw new ArgumentNullException(nameof(config));
+            ArgumentNullException.ThrowIfNull(config);
             if (!ConfigType.IsInstanceOfType(config))
                 throw new ArgumentException(
                     $"Configuration instance must be of type '{ConfigType.FullName}'.", nameof(config));
@@ -212,39 +209,26 @@ namespace ObFramework.Cli.Commands.Config
     }
 
     /// <summary>One configured module path value.</summary>
-    public readonly struct SetupPathValue
+    public readonly struct SetupPathValue(string memberName, string originalValue, string normalizedValue)
     {
-        public SetupPathValue(string memberName, string originalValue, string normalizedValue)
-        {
-            MemberName = memberName;
-            OriginalValue = originalValue;
-            NormalizedValue = normalizedValue;
-        }
-
         /// <summary>Property name, with an index suffix for array entries (for example <c>Paths[1]</c>).</summary>
-        public string MemberName { get; }
+        public string MemberName { get; } = memberName;
 
         /// <summary>Value as stored in the configuration before normalization.</summary>
-        public string OriginalValue { get; }
+        public string OriginalValue { get; } = originalValue;
 
         /// <summary>Normalized forward-slash module-relative value.</summary>
-        public string NormalizedValue { get; }
+        public string NormalizedValue { get; } = normalizedValue;
     }
 
     /// <summary>Result of validating and normalizing the module paths of a configuration instance.</summary>
-    public sealed class SetupPathNormalizationResult
+    public sealed class SetupPathNormalizationResult(IReadOnlyList<string> errors, IReadOnlyList<SetupPathValue> paths)
     {
-        public SetupPathNormalizationResult(IReadOnlyList<string> errors, IReadOnlyList<SetupPathValue> paths)
-        {
-            Errors = errors ?? throw new ArgumentNullException(nameof(errors));
-            Paths = paths ?? throw new ArgumentNullException(nameof(paths));
-        }
-
         /// <summary>Human readable validation errors; empty when the configuration is valid.</summary>
-        public IReadOnlyList<string> Errors { get; }
+        public IReadOnlyList<string> Errors { get; } = errors ?? throw new ArgumentNullException(nameof(errors));
 
         /// <summary>Normalized path values (only the valid ones).</summary>
-        public IReadOnlyList<SetupPathValue> Paths { get; }
+        public IReadOnlyList<SetupPathValue> Paths { get; } = paths ?? throw new ArgumentNullException(nameof(paths));
 
         public bool IsValid => Errors.Count == 0;
     }
