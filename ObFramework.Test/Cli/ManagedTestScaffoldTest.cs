@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using ObFramework.Cli.Commands.Init;
+using ObFramework.Core;
 
 namespace ObFramework.Test.Cli;
 
@@ -23,7 +24,7 @@ public class ManagedTestScaffoldTest
     public void InitScaffoldsEngineIndependentTestsAndPreservesProjectEdits(bool unreal, string sourcePath)
     {
         File.WriteAllText(At(unreal ? "Example.uproject" : "project.godot"), "{}");
-        var engine = unreal ? EngineKind.UnrealSharp : EngineKind.Godot;
+        var engine = unreal ? EEngineKind.UnrealSharp : EEngineKind.Godot;
 
         Init(engine, "1.2.3", "D:/LocalFeed");
 
@@ -59,8 +60,8 @@ public class ManagedTestScaffoldTest
             </Project>
             """);
 
-        Init(EngineKind.Godot, "9.0.0", skipPackages: false);
-        Init(EngineKind.Godot, "9.0.0", skipPackages: false);
+        Init(EEngineKind.Godot, "9.0.0", skipPackages: false);
+        Init(EEngineKind.Godot, "9.0.0", skipPackages: false);
 
         var document = XDocument.Load(project);
         Assert.That((string?)document.Descendants("PackageReference").Single().Attribute("Version"), Is.EqualTo("[1.2.3]"));
@@ -69,7 +70,7 @@ public class ManagedTestScaffoldTest
             Is.EqualTo("[1.2.3]"));
     }
 
-    private void Init(EngineKind engine, string version, string? source = null, bool skipPackages = true)
+    private void Init(EEngineKind engine, string version, string? source = null, bool skipPackages = true)
     {
         var context = new InitContext(_root, engine, true, CancellationToken.None)
         {

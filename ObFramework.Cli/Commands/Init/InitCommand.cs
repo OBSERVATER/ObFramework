@@ -5,6 +5,7 @@ using ObFramework.Cli.Unity;
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Deployment;
 using ObFramework.Cli.Commands.Update;
+using ObFramework.Core;
 using Spectre.Console.Cli;
 
 namespace ObFramework.Cli.Commands.Init
@@ -76,12 +77,12 @@ namespace ObFramework.Cli.Commands.Init
 
                 var root = SetupConfigPaths.ValidateAbsoluteRoot(Path.GetFullPath(settings.Root ?? Directory.GetCurrentDirectory()));
                 var engine = EngineProject.Resolve(settings.Engine, root);
-                if (settings.Resources != null && engine != EngineKind.Unity)
+                if (settings.Resources != null && engine != EEngineKind.Unity)
                     throw new ArgumentException("--resources requires a Unity project.");
-                if ((settings.UnrealEngineRoot != null || settings.UnrealCsproj != null) && engine != EngineKind.UnrealSharp)
+                if ((settings.UnrealEngineRoot != null || settings.UnrealCsproj != null) && engine != EEngineKind.UnrealSharp)
                     throw new ArgumentException("--unreal-engine and --unreal-csproj require an Unreal project.");
                 Task<string?>? updateNotice = null;
-                if (engine == EngineKind.Unity)
+                if (engine == EEngineKind.Unity)
                 {
                     if (settings.PackageVersion == null)
                     {
@@ -97,7 +98,7 @@ namespace ObFramework.Cli.Commands.Init
                     UnityTestScaffold.Validate(root);
                     if (!settings.SkipPackages) UnityProject.ValidateSdk(root, cancellationToken);
                 }
-                var resources = engine == EngineKind.Unity
+                var resources = engine == EEngineKind.Unity
                     ? ParseResources(settings.Resources ?? UnityProject.ResourceChoice(root, "addressables"))
                     : "custom";
                 var init = new InitContext(root, engine, settings.SkipDownload, cancellationToken)
@@ -113,7 +114,7 @@ namespace ObFramework.Cli.Commands.Init
                 };
                 InitCliModule.CreatePipeline(engine).Execute(ref init);
                 if (settings.Gas) GasStarter.Install(init);
-                if (engine == EngineKind.Unity)
+                if (engine == EEngineKind.Unity)
                 {
                     var checks = UnityDoctor.Check(root);
                     if (settings.SkipDownload) checks.RemoveAll(x => x.Id == "OBD070");

@@ -55,14 +55,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
             return 1;
         }
         catch (Exception ex) when (
-            ex is SetupConfigException ||
-            ex is IOException ||
-            ex is UnauthorizedAccessException ||
-            ex is ArgumentException ||
-            ex is JsonException ||
-            ex is InvalidOperationException ||
-            ex is FormatException ||
-            ex is OverflowException)
+            ex is SetupConfigException or IOException or UnauthorizedAccessException or ArgumentException or JsonException or InvalidOperationException or FormatException or OverflowException)
         {
             AnsiConsole.MarkupLine($"[red]Config:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -71,15 +64,15 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
 
     private static int ExecuteCore(Settings settings)
     {
-        var workingDirectory = Directory.GetCurrentDirectory();
+        string workingDirectory = Directory.GetCurrentDirectory();
         var registry = ConfigCliModule.CreateDefaultRegistry();
 
-        var filePath = string.IsNullOrWhiteSpace(settings.File)
+        string? filePath = string.IsNullOrWhiteSpace(settings.File)
             ? SetupJsonDiscovery.FindSetupFile(workingDirectory)
             : SetupJsonDiscovery.ResolvePath(settings.File!, workingDirectory);
 
-        var fileExists = filePath != null && File.Exists(filePath);
-        var overviewRequested = string.IsNullOrWhiteSpace(settings.Module) || settings.List;
+        bool fileExists = filePath != null && File.Exists(filePath);
+        bool overviewRequested = string.IsNullOrWhiteSpace(settings.Module) || settings.List;
 
         if (!fileExists)
         {
@@ -130,7 +123,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
         if (settings.ValidateOnly)
             return ValidateModule(registration, document, root, rootError);
 
-        var config = document.GetOrCreateModuleConfig(registration);
+        object config = document.GetOrCreateModuleConfig(registration);
 
         if (settings.Unset.Length == 0 && settings.Set.Length == 0 && string.IsNullOrWhiteSpace(settings.Root) && !settings.Create)
         {
@@ -138,18 +131,18 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
             return 0;
         }
 
-        foreach (var key in settings.Unset)
+        foreach (string key in settings.Unset)
         {
-            if (!SetupConfigValues.TryUnset(config, key, out var error))
+            if (!SetupConfigValues.TryUnset(config, key, out string? error))
                 throw new SetupConfigException($"--unset {key}: {error}");
         }
 
-        foreach (var assignment in settings.Set)
+        foreach (string assignment in settings.Set)
         {
-            if (!TryParseAssignment(assignment, out var key, out var value, out var parseError))
+            if (!TryParseAssignment(assignment, out string key, out string value, out string? parseError))
                 throw new SetupConfigException($"--set {assignment}: {parseError}");
 
-            if (!SetupConfigValues.TrySet(config, key, value, out var error))
+            if (!SetupConfigValues.TrySet(config, key, value, out string? error))
                 throw new SetupConfigException($"--set {key}: {error}");
         }
 
@@ -192,7 +185,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
             return 1;
         }
 
-        var config = document.GetModuleConfig(registration) ?? registration.CreateDefault();
+        object config = document.GetModuleConfig(registration) ?? registration.CreateDefault();
         var result = root == null
             ? new SetupPathNormalizationResult(Array.Empty<string>(), Array.Empty<SetupPathValue>())
             : registration.NormalizePaths(root, config);
@@ -226,7 +219,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
             AnsiConsole.MarkupLine(
                 "[yellow]Not found.[/] Use 'ob config <module> --create --root <DIR>' to create it, " +
                 "or pass --file <FILE>.");
-        AnsiConsole.MarkupLine(document.TryGetAbsoluteRoot(out var root, out var rootError)
+        AnsiConsole.MarkupLine(document.TryGetAbsoluteRoot(out string root, out string? rootError)
             ? $"[green]Root:[/] {Markup.Escape(root)}"
             : $"[yellow]Root:[/] {Markup.Escape(rootError ?? "not configured")}");
 
@@ -247,14 +240,14 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
 
         AnsiConsole.Write(table);
 
-        var unregistered = document.ModuleSectionNames
+        string[] unregistered = document.ModuleSectionNames
             .Where(section => !registry.TryGet(section, out _))
             .ToArray();
         if (unregistered.Length > 0)
             AnsiConsole.MarkupLine(
                 $"[grey]Preserved unregistered module sections:[/] {Markup.Escape(string.Join(", ", unregistered))}");
 
-        var unknownTopLevel = document.PropertyNames
+        string[] unknownTopLevel = document.PropertyNames
             .Where(name => !string.Equals(name, SetupJsonDocument.RootPropertyName, StringComparison.Ordinal) &&
                            !string.Equals(name, SetupJsonDocument.ModulesPropertyName, StringComparison.Ordinal))
             .ToArray();
@@ -289,12 +282,12 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
             {
                 foreach (var path in ReadPathValues(registration, config, described.PropertyName))
                 {
-                    var resolved = string.Empty;
+                    string resolved = string.Empty;
                     if (root != null)
                     {
                         try
                         {
-                            var normalized = SetupConfigPaths.NormalizeModulePath(root, path.OriginalValue);
+                            string normalized = SetupConfigPaths.NormalizeModulePath(root, path.OriginalValue);
                             resolved = SetupConfigPaths.GetFullModulePath(root, normalized);
                         }
                         catch (SetupConfigException ex)
@@ -317,7 +310,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
 
         AnsiConsole.Write(table);
 
-        var unregistered = document.ModuleSectionNames
+        string[] unregistered = document.ModuleSectionNames
             .Where(section => !string.Equals(section, registration.SectionName, StringComparison.Ordinal))
             .ToArray();
         if (unregistered.Length > 0)
@@ -349,7 +342,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
             return false;
         }
 
-        var separator = assignment.IndexOf('=');
+        int separator = assignment.IndexOf('=');
         if (separator <= 0)
         {
             error = "expected KEY=VALUE.";
@@ -370,7 +363,7 @@ internal sealed class ConfigCommand : Command<ConfigCommand.Settings>
 
     private static void PrintErrors(IReadOnlyList<string> errors)
     {
-        foreach (var error in errors)
+        foreach (string error in errors)
             AnsiConsole.MarkupLine($"[red]-[/] {Markup.Escape(error)}");
     }
 }

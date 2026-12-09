@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -13,5 +14,10 @@ namespace ObFramework.Core
     public interface IPluginContext
     {
         T Get<T>() where T : class, IPlugin;
+    }
+
+    internal interface IPluginCanConfig
+    {
+        void Configure(IReadOnlyDictionary<string,string> content);
     }
 }

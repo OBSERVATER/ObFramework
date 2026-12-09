@@ -58,7 +58,7 @@ namespace ObFramework.Cli.Commands.Config
             if (string.IsNullOrWhiteSpace(moduleOrSectionName))
                 return false;
 
-            var key = moduleOrSectionName.Trim();
+            string key = moduleOrSectionName.Trim();
             if (_byModuleName.TryGetValue(key, out var byModule))
             {
                 registration = byModule;
@@ -83,7 +83,7 @@ namespace ObFramework.Cli.Commands.Config
             if (TryGet(moduleOrSectionName, out var registration))
                 return registration;
 
-            var known = _modules.Count == 0
+            string known = _modules.Count == 0
                 ? "none"
                 : string.Join(", ", _modules.Select(static module => module.ModuleName).OrderBy(static name => name, StringComparer.OrdinalIgnoreCase));
 

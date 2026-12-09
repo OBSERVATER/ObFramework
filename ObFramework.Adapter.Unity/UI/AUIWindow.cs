@@ -1,3 +1,4 @@
+using ObFramework.Adapter.Unity.Core;
 using ObFramework.Integrated.UI;
 
 namespace ObFramework.Adapter.Unity.UI

@@ -1,5 +1,6 @@
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Config.Modules;
+using ObFramework.Core;
 using ObFramework.Integrated.Diagnostics;
 using ObFramework.Utility.Pipeline;
 
@@ -24,7 +25,7 @@ namespace ObFramework.Cli.Commands.Init
                 document.SetRoot(context.Root);
                 changed = true;
             }
-            if (context.Engine == EngineKind.Unity && !document.HasModuleSection("unity"))
+            if (context.Engine == EEngineKind.Unity && !document.HasModuleSection("unity"))
             {
                 document.SetModuleConfig("unity", new UnitySetupConfig());
                 changed = true;

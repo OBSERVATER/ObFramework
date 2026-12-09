@@ -17,12 +17,12 @@ namespace ObFramework.Cli.Commands.Config
         /// </summary>
         public static string? FindSetupFile(string? startDirectory = null)
         {
-            var start = ResolveStartDirectory(startDirectory);
+            string start = ResolveStartDirectory(startDirectory);
 
             var directory = new DirectoryInfo(start);
             while (directory != null)
             {
-                var candidate = Path.Combine(directory.FullName, SetupJsonDocument.DefaultFileName);
+                string candidate = Path.Combine(directory.FullName, SetupJsonDocument.DefaultFileName);
                 if (File.Exists(candidate))
                     return Path.GetFullPath(candidate);
 
@@ -48,8 +48,8 @@ namespace ObFramework.Cli.Commands.Config
         {
             if (!string.IsNullOrWhiteSpace(explicitFile))
             {
-                var start = ResolveStartDirectory(startDirectory);
-                var fullPath = ResolvePath(explicitFile, start);
+                string start = ResolveStartDirectory(startDirectory);
+                string fullPath = ResolvePath(explicitFile, start);
 
                 if (requireExplicitFileExists && !File.Exists(fullPath))
                     throw new SetupConfigException($"Configuration file not found: {fullPath}");
@@ -66,14 +66,14 @@ namespace ObFramework.Cli.Commands.Config
             if (string.IsNullOrWhiteSpace(path))
                 throw new SetupConfigException("Path must not be empty.");
 
-            var baseDirectoryPath = ResolveStartDirectory(baseDirectory);
-            var combined = Path.IsPathFullyQualified(path) ? path : Path.Combine(baseDirectoryPath, path);
+            string baseDirectoryPath = ResolveStartDirectory(baseDirectory);
+            string combined = Path.IsPathFullyQualified(path) ? path : Path.Combine(baseDirectoryPath, path);
 
             try
             {
                 return Path.GetFullPath(combined);
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
                 throw new SetupConfigException($"Path is invalid: '{path}'. {ex.Message}", ex);
             }
@@ -81,7 +81,7 @@ namespace ObFramework.Cli.Commands.Config
 
         private static string ResolveStartDirectory(string? startDirectory)
         {
-            var value = string.IsNullOrWhiteSpace(startDirectory)
+            string value = string.IsNullOrWhiteSpace(startDirectory)
                 ? Directory.GetCurrentDirectory()
                 : startDirectory;
 
@@ -89,7 +89,7 @@ namespace ObFramework.Cli.Commands.Config
             {
                 return Path.GetFullPath(value);
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
                 throw new SetupConfigException($"Directory is invalid: '{value}'. {ex.Message}", ex);
             }

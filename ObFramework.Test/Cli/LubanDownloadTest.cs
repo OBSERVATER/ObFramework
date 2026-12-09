@@ -4,6 +4,7 @@ using System.Reflection.PortableExecutable;
 using System.Text;
 using System.Text.Json.Nodes;
 using ObFramework.Cli.Commands.Init;
+using ObFramework.Core;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Test.Cli;
@@ -141,7 +142,7 @@ public class LubanDownloadTest
     [TestCase(true)]
     public void InitContinuesAfter403AndRecordsSkipWithoutLosingExistingSettings(bool agentForbidden)
     {
-        var context = new InitContext(_root, EngineKind.Unity, false, CancellationToken.None);
+        var context = new InitContext(_root, EEngineKind.Unity, false, CancellationToken.None);
         new SetupInitStep().Execute(ref context);
         var setupPath = Path.Combine(_root, "setup.json");
         var setup = JsonNode.Parse(File.ReadAllText(setupPath))!;
@@ -174,7 +175,7 @@ public class LubanDownloadTest
     [Test]
     public void ExplicitSkipDoesNotCreateAnInstallerOrRequireSetup()
     {
-        var context = new InitContext(_root, EngineKind.None, true, CancellationToken.None);
+        var context = new InitContext(_root, EEngineKind.Any, true, CancellationToken.None);
         var step = new LubanInstallStep(() => throw new AssertionException("Skipped download created an installer"));
         Assert.That(step.Execute(ref context), Is.EqualTo(StepResult.Continue));
     }
@@ -183,7 +184,7 @@ public class LubanDownloadTest
     public void CallerCancellationIsNotSwallowedAsANetworkWarning()
     {
         using var cancellation = new CancellationTokenSource();
-        var context = new InitContext(_root, EngineKind.Unity, false, cancellation.Token);
+        var context = new InitContext(_root, EEngineKind.Unity, false, cancellation.Token);
         new SetupInitStep().Execute(ref context);
         using var handler = new ScriptedHandler(_ =>
         {

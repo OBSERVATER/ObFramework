@@ -25,7 +25,7 @@ namespace ObFramework.Cli.Commands.Config
                 throw new SetupConfigException(
                     "Root is not configured. Set an absolute root in setup.json or pass --root <DIR>.");
 
-            var candidate = root.Trim();
+            string candidate = root.Trim();
             if (!Path.IsPathFullyQualified(candidate))
                 throw new SetupConfigException($"Root must be an absolute path: '{root}'.");
 
@@ -33,7 +33,7 @@ namespace ObFramework.Cli.Commands.Config
             {
                 return Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate));
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
                 throw new SetupConfigException($"Root is not a valid path: '{root}'. {ex.Message}", ex);
             }
@@ -50,15 +50,15 @@ namespace ObFramework.Cli.Commands.Config
             if (string.IsNullOrWhiteSpace(fullPath))
                 throw new ArgumentException("Path must not be empty.", nameof(fullPath));
 
-            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(absoluteRoot));
-            var candidate = Path.GetFullPath(fullPath);
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(absoluteRoot));
+            string candidate = Path.GetFullPath(fullPath);
             var comparison = IsWindowsFileSystem ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
             if (string.Equals(candidate, root, comparison))
                 return true;
 
-            var rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar) ||
-                                    root.EndsWith(Path.AltDirectorySeparatorChar)
+            string rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar) ||
+                                       root.EndsWith(Path.AltDirectorySeparatorChar)
                 ? root
                 : root + Path.DirectorySeparatorChar;
 
@@ -80,7 +80,7 @@ namespace ObFramework.Cli.Commands.Config
             if (string.IsNullOrWhiteSpace(modulePath))
                 throw new SetupConfigException("Module path must not be empty.");
 
-            var root = ValidateAbsoluteRoot(absoluteRoot);
+            string root = ValidateAbsoluteRoot(absoluteRoot);
 
             string fullPath;
             try
@@ -89,7 +89,7 @@ namespace ObFramework.Cli.Commands.Config
                     ? Path.GetFullPath(modulePath)
                     : Path.GetFullPath(Path.Combine(root, modulePath));
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
                 throw new SetupConfigException($"Module path is not a valid path: '{modulePath}'. {ex.Message}", ex);
             }
@@ -97,7 +97,7 @@ namespace ObFramework.Cli.Commands.Config
             if (!IsPathWithinRoot(root, fullPath))
                 throw new SetupConfigException($"Module path '{modulePath}' escapes Root '{root}'.");
 
-            var relative = Path.GetRelativePath(root, fullPath);
+            string relative = Path.GetRelativePath(root, fullPath);
             relative = relative.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (relative.Length == 0)
                 return ".";
@@ -110,8 +110,8 @@ namespace ObFramework.Cli.Commands.Config
         /// </summary>
         public static string GetFullModulePath(string absoluteRoot, string modulePath)
         {
-            var root = ValidateAbsoluteRoot(absoluteRoot);
-            var normalized = NormalizeModulePath(root, modulePath);
+            string root = ValidateAbsoluteRoot(absoluteRoot);
+            string normalized = NormalizeModulePath(root, modulePath);
             return normalized == "."
                 ? root
                 : Path.GetFullPath(Path.Combine(root, normalized.Replace('/', Path.DirectorySeparatorChar)));

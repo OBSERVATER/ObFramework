@@ -1,6 +1,7 @@
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Config.Modules;
 using ObFramework.Cli.Unity;
+using ObFramework.Core;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Cli.Commands.Init
@@ -39,7 +40,7 @@ namespace ObFramework.Cli.Commands.Init
             catch (Exception ex) when (ex is HttpRequestException ||
                 ex is TaskCanceledException && !context.CancellationToken.IsCancellationRequested)
             {
-                if (context.Engine == EngineKind.Unity)
+                if (context.Engine == EEngineKind.Unity)
                     UnityIntegrationInstaller.SaveSelection(context.Root, context.Resources, null, true);
                 Console.Error.WriteLine($"Init: warning: Luban download failed ({ex.Message}); continuing without Luban. Retry ob init later.");
             }

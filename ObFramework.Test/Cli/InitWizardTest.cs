@@ -1,5 +1,6 @@
 using ObFramework.Cli.Commands.Init;
 using ObFramework.Cli.Unity;
+using ObFramework.Core;
 
 namespace ObFramework.Test.Cli;
 
@@ -70,7 +71,7 @@ public class InitWizardTest
             new InitWizard(new StringReader("y\nConfigs/schema.conf\nSource/Tables\nContent/Data\n"), transcript).Configure(options);
             Assert.That(transcript.ToString(), Does.Not.Contain("Engine ("));
             Assert.That(transcript.ToString(), Does.Not.Contain("Unity resources"));
-            var context = new InitContext(directory.FullName, EngineKind.None, true, default) { LubanPaths = options.LubanPaths };
+            var context = new InitContext(directory.FullName, EEngineKind.Any, true, default) { LubanPaths = options.LubanPaths };
             new SetupInitStep().Execute(ref context);
             Assert.That(File.ReadAllText(context.SetupFile), Does.Contain("Source/Tables").And.Contain("Content/Data"));
         }

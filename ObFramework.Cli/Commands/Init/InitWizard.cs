@@ -2,6 +2,7 @@
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Config.Modules;
 using ObFramework.Cli.Unity;
+using ObFramework.Core;
 
 namespace ObFramework.Cli.Commands.Init;
 
@@ -19,7 +20,7 @@ internal sealed class InitWizard(TextReader input, TextWriter output)
             return value;
         });
 
-        if (EngineProject.Resolve(options.Engine, root) == EngineKind.Unity)
+        if (EngineProject.Resolve(options.Engine, root) == EEngineKind.Unity)
         {
             options.Resources ??= Ask("Unity resources (addressables/custom)", UnityProject.ResourceChoice(root, "addressables"),
                 InitCommand.ParseResources);

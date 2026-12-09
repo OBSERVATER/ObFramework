@@ -77,7 +77,7 @@ namespace ObFramework.Cli.Commands.Config
         /// <summary>Creates an empty in-memory document bound to <paramref name="filePath"/>; call <see cref="Save"/> to persist.</summary>
         public static SetupJsonDocument Create(string filePath)
         {
-            var fullPath = ResolveNewFilePath(filePath);
+            string fullPath = ResolveNewFilePath(filePath);
             return new SetupJsonDocument(new JsonObject(), fullPath, exists: false);
         }
 
@@ -123,14 +123,14 @@ namespace ObFramework.Cli.Commands.Config
         /// <summary>Loads and parses an existing setup.json file.</summary>
         public static SetupJsonDocument Load(string filePath)
         {
-            var fullPath = ResolveNewFilePath(filePath);
+            string fullPath = ResolveNewFilePath(filePath);
 
             string text;
             try
             {
                 text = File.ReadAllText(fullPath);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 throw new SetupConfigException($"Failed to read configuration file '{fullPath}': {ex.Message}", ex);
             }
@@ -143,7 +143,7 @@ namespace ObFramework.Cli.Commands.Config
         /// <summary>Loads the file when it exists, otherwise creates a new empty document.</summary>
         public static SetupJsonDocument LoadOrCreate(string filePath)
         {
-            var fullPath = ResolveNewFilePath(filePath);
+            string fullPath = ResolveNewFilePath(filePath);
             return File.Exists(fullPath) ? Load(fullPath) : Create(fullPath);
         }
 
@@ -153,7 +153,7 @@ namespace ObFramework.Cli.Commands.Config
             if (string.IsNullOrWhiteSpace(filePath))
                 return null;
 
-            var fullPath = Path.GetFullPath(filePath);
+            string fullPath = Path.GetFullPath(filePath);
             return File.Exists(fullPath) ? Load(fullPath) : null;
         }
 
@@ -166,7 +166,7 @@ namespace ObFramework.Cli.Commands.Config
             if (!_document.TryGetPropertyValue(RootPropertyName, out var node) || node == null)
                 return null;
 
-            if (node is JsonValue value && value.TryGetValue<string>(out var text))
+            if (node is JsonValue value && value.TryGetValue<string>(out string? text))
                 return text;
 
             throw new SetupConfigException("setup.json 'root' must be a string.");
@@ -302,16 +302,16 @@ namespace ObFramework.Cli.Commands.Config
             if (string.IsNullOrWhiteSpace(_filePath))
                 throw new SetupConfigException("Configuration file path is not set.");
 
-            var fullPath = _filePath!;
-            var json = ToJsonString() + Environment.NewLine;
+            string fullPath = _filePath!;
+            string json = ToJsonString() + Environment.NewLine;
 
             try
             {
-                var directory = Path.GetDirectoryName(fullPath);
+                string? directory = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(directory))
                     Directory.CreateDirectory(directory);
 
-                var tempPath = fullPath + "." + Guid.NewGuid().ToString("N") + TempFileSuffix;
+                string tempPath = fullPath + "." + Guid.NewGuid().ToString("N") + TempFileSuffix;
                 try
                 {
                     File.WriteAllText(tempPath, json, Utf8NoBom);
@@ -323,7 +323,7 @@ namespace ObFramework.Cli.Commands.Config
                         File.Delete(tempPath);
                 }
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 throw new SetupConfigException($"Failed to write configuration file '{fullPath}': {ex.Message}", ex);
             }
@@ -356,7 +356,7 @@ namespace ObFramework.Cli.Commands.Config
 
         private JsonObject? GetModuleSectionNode(string sectionName)
         {
-            var section = ValidateSectionName(sectionName);
+            string section = ValidateSectionName(sectionName);
             var modules = GetModulesObject(createIfMissing: false);
             if (modules == null || !modules.TryGetPropertyValue(section, out var node) || node == null)
                 return null;
@@ -391,7 +391,7 @@ namespace ObFramework.Cli.Commands.Config
             {
                 return Path.GetFullPath(filePath);
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
                 throw new SetupConfigException($"Configuration file path is invalid: '{filePath}'. {ex.Message}", ex);
             }

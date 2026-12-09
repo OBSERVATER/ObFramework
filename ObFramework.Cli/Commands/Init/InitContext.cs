@@ -1,8 +1,10 @@
+using ObFramework.Core;
+
 namespace ObFramework.Cli.Commands.Init
 {
     internal sealed class InitContext
     {
-        public InitContext(string root, EngineKind engine, bool skipDownload, CancellationToken cancellationToken)
+        public InitContext(string root, EEngineKind engine, bool skipDownload, CancellationToken cancellationToken)
         {
             Root = root;
             Engine = engine;
@@ -20,7 +22,7 @@ namespace ObFramework.Cli.Commands.Init
         public string? UnrealCsproj { get; set; }
         public string Root { get; }
         public string SetupFile => Path.Combine(Root, "setup.json");
-        public EngineKind Engine { get; }
+        public EEngineKind Engine { get; }
         public bool SkipDownload { get; }
         public CancellationToken CancellationToken { get; }
     }

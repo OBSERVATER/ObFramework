@@ -66,7 +66,7 @@ namespace ObFramework.Cli.Commands.Config
 
                 if (property.PropertyType == typeof(string))
                 {
-                    var value = (string?)property.GetValue(config);
+                    string? value = (string?)property.GetValue(config);
                     if (string.IsNullOrWhiteSpace(value))
                     {
                         if (!attribute.AllowEmpty)
@@ -76,7 +76,7 @@ namespace ObFramework.Cli.Commands.Config
 
                     try
                     {
-                        var normalized = SetupConfigPaths.NormalizeModulePath(absoluteRoot, value);
+                        string normalized = SetupConfigPaths.NormalizeModulePath(absoluteRoot, value);
                         property.SetValue(config, normalized);
                         paths.Add(new SetupPathValue(property.Name, value, normalized));
                     }
@@ -90,14 +90,14 @@ namespace ObFramework.Cli.Commands.Config
 
                 if (property.PropertyType == typeof(string[]))
                 {
-                    var values = (string[]?)property.GetValue(config) ?? Array.Empty<string>();
-                    var normalizedValues = new string[values.Length];
-                    var allValid = true;
+                    string[] values = (string[]?)property.GetValue(config) ?? Array.Empty<string>();
+                    string[] normalizedValues = new string[values.Length];
+                    bool allValid = true;
 
-                    for (var index = 0; index < values.Length; index++)
+                    for (int index = 0; index < values.Length; index++)
                     {
-                        var value = values[index];
-                        var label = $"{property.Name}[{index}]";
+                        string value = values[index];
+                        string label = $"{property.Name}[{index}]";
 
                         if (string.IsNullOrWhiteSpace(value))
                         {
@@ -148,14 +148,14 @@ namespace ObFramework.Cli.Commands.Config
             {
                 if (property.PropertyType == typeof(string))
                 {
-                    var value = (string?)property.GetValue(config);
+                    string? value = (string?)property.GetValue(config);
                     if (!string.IsNullOrWhiteSpace(value))
                         values.Add(new SetupPathValue(property.Name, value, value));
                     continue;
                 }
 
-                var array = (string[]?)property.GetValue(config) ?? Array.Empty<string>();
-                for (var index = 0; index < array.Length; index++)
+                string[] array = (string[]?)property.GetValue(config) ?? Array.Empty<string>();
+                for (int index = 0; index < array.Length; index++)
                 {
                     if (!string.IsNullOrWhiteSpace(array[index]))
                         values.Add(new SetupPathValue($"{property.Name}[{index}]", array[index], array[index]));
@@ -196,8 +196,8 @@ namespace ObFramework.Cli.Commands.Config
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException("Name must not be empty.", parameterName);
 
-            var trimmed = name.Trim();
-            foreach (var character in trimmed)
+            string trimmed = name.Trim();
+            foreach (char character in trimmed)
             {
                 if (char.IsLetterOrDigit(character) || character == '-' || character == '_')
                     continue;

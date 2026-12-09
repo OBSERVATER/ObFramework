@@ -1,6 +1,7 @@
 ﻿using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Config.Modules;
 using ObFramework.Cli.Commands.Init;
+using ObFramework.Core;
 
 namespace ObFramework.Test.Cli;
 
@@ -14,7 +15,7 @@ public class GasStarterTest
         var root = Directory.CreateTempSubdirectory("ob-gas-init-");
         try
         {
-            var context = new InitContext(root.FullName, EngineKind.None, true, CancellationToken.None);
+            var context = new InitContext(root.FullName, EEngineKind.Any, true, CancellationToken.None);
             new SetupInitStep().Execute(ref context);
             var primary = Path.Combine(root.FullName, "Configs", "luban.conf");
             if (existingSchema)

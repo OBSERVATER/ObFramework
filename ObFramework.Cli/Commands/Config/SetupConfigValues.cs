@@ -35,7 +35,7 @@ namespace ObFramework.Cli.Commands.Config
                 return false;
             }
 
-            if (!TryConvert(value, property.PropertyType, out var converted, out var conversionError))
+            if (!TryConvert(value, property.PropertyType, out object? converted, out string? conversionError))
             {
                 error = $"{property.Name}: {conversionError}";
                 return false;
@@ -70,7 +70,7 @@ namespace ObFramework.Cli.Commands.Config
             {
                 defaultInstance = Activator.CreateInstance(config.GetType())!;
             }
-            catch (Exception ex) when (ex is MissingMethodException || ex is MemberAccessException)
+            catch (Exception ex) when (ex is MissingMethodException or MemberAccessException)
             {
                 error = $"Configuration type '{config.GetType().FullName}' has no public parameterless constructor.";
                 return false;
@@ -103,7 +103,7 @@ namespace ObFramework.Cli.Commands.Config
                 if (!property.CanRead || property.GetIndexParameters().Length > 0)
                     continue;
 
-                var jsonName = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+                string jsonName = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
                 properties.Add(new SetupConfigPropertyValue(
                     property.Name,
                     jsonName,
@@ -125,7 +125,7 @@ namespace ObFramework.Cli.Commands.Config
                 return null;
             }
 
-            var name = key.Trim();
+            string name = key.Trim();
             var exact = configType.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
             if (exact != null)
                 return exact;
@@ -147,7 +147,7 @@ namespace ObFramework.Cli.Commands.Config
             if (match != null)
                 return match;
 
-            var available = configType
+            string[] available = configType
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(static property => property.CanRead && property.GetIndexParameters().Length == 0)
                 .Select(static property => JsonNamingPolicy.CamelCase.ConvertName(property.Name))
@@ -164,7 +164,7 @@ namespace ObFramework.Cli.Commands.Config
         {
             converted = null;
             error = null;
-            var value = raw ?? string.Empty;
+            string value = raw ?? string.Empty;
             var targetType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
 
             if (targetType == typeof(string))
@@ -175,7 +175,7 @@ namespace ObFramework.Cli.Commands.Config
 
             if (targetType == typeof(bool))
             {
-                if (bool.TryParse(value.Trim(), out var flag))
+                if (bool.TryParse(value.Trim(), out bool flag))
                 {
                     converted = flag;
                     return true;
@@ -187,10 +187,10 @@ namespace ObFramework.Cli.Commands.Config
 
             if (targetType.IsEnum)
             {
-                var enumValue = value.Trim();
+                string enumValue = value.Trim();
                 try
                 {
-                    var parsed = Enum.Parse(targetType, enumValue, ignoreCase: true);
+                    object parsed = Enum.Parse(targetType, enumValue, ignoreCase: true);
                     if (!Enum.IsDefined(targetType, parsed))
                     {
                         error = $"'{enumValue}' is not a defined {targetType.Name} value.";
@@ -216,7 +216,7 @@ namespace ObFramework.Cli.Commands.Config
                     converted = Convert.ChangeType(value.Trim(), targetType, CultureInfo.InvariantCulture);
                     return true;
                 }
-                catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is InvalidCastException)
+                catch (Exception ex) when (ex is FormatException or OverflowException or InvalidCastException)
                 {
                     error = $"'{value}' is not a valid {targetType.Name} value.";
                     return false;
