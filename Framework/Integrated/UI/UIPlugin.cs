@@ -46,12 +46,6 @@ namespace ObFramework.Integrated.UI
         public void Push<T>(T view) where T : AUIView => Manager.Push(view);
         public Task<T?> Pop<T>() where T : AUIView => Manager.Pop<T>();
 
-        void IPlugin.Register(PluginRegistration registration)
-        {
-            if (_createAdapter != null)
-                registration.Require<ResourcePlugin>();
-        }
-
         async Task IPlugin.InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

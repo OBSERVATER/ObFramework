@@ -21,9 +21,6 @@ namespace ObFramework.Integrated.Random
         public static DeterministicRandomStream CreateStream(ulong seed, params ulong[] keys)
             => new DeterministicRandomStream(seed, keys);
 
-        public void Register(PluginRegistration registration)
-        {
-        }
         public Task InitAsync(IPluginContext plugins, CancellationToken ct) => Task.CompletedTask;
         public Task StopAsync(IPluginContext plugins) => Task.CompletedTask;
         public int Range(int minInclude, int maxInclude) => _source.Range(minInclude, maxInclude);

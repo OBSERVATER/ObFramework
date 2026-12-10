@@ -5,7 +5,7 @@ namespace ObFramework.Utility.Ini
 {
     public sealed class IniDocument
     {
-        private readonly List<IniSection> _sections;
+        private readonly List<IniSection> _sections = new();
         private readonly Dictionary<string, IniSection> _sectionMap = new(StringComparer.OrdinalIgnoreCase);
         public IReadOnlyList<IniSection> Sections => _sections;
         public IniDocument(string raw)
@@ -81,7 +81,13 @@ namespace ObFramework.Utility.Ini
             }
 
             if (currentName != null)
+            {
+                if (_sectionMap.ContainsKey(currentName))
+                {
+                    throw new FormatException($"Duplicate section '[{currentName}]' at line {lineNumber}.");
+                }
                 AddSection(new IniSection(currentName, source[bodyStart..], bodyStartLine));
+            }
         }
 
         private void AddSection(IniSection section)

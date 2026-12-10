@@ -20,7 +20,6 @@ namespace ObFramework.Integrated.Config
         public IReadOnlyList<T> Get<T>() where T : class, IConfig => Manager.Get<T>();
         public T? Get<T>(int id) where T : class, IConfig => Manager.Get<T>(id);
 
-        void IPlugin.Register(PluginRegistration registration) => registration.Require<ResourcePlugin>();
         Task IPlugin.InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

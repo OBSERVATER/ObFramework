@@ -62,31 +62,12 @@ namespace ObFramework.Core.Plugins.Ini
             return _entryMap.TryGetValue(pluginId, out var entry) && entry.Enabled;
         }
 
-        public bool TryGetEntry(string pluginId, out PluginIniEntry? entry)
-        {
-            if (pluginId == null)
-                throw new ArgumentNullException(nameof(pluginId));
-
-            return _entryMap.TryGetValue(pluginId, out entry);
-        }
-
         public IReadOnlyDictionary<string, string> GetConfig(string pluginId)
         {
             if (pluginId == null)
                 throw new ArgumentNullException(nameof(pluginId));
 
             return _entryMap.TryGetValue(pluginId, out var entry) ? entry.Config : EmptyConfig;
-        }
-
-        public string GetAssemblyPath(string pluginId, string fallback = "")
-        {
-            if (pluginId == null)
-                throw new ArgumentNullException(nameof(pluginId));
-
-            if (_entryMap.TryGetValue(pluginId, out var entry) && !string.IsNullOrEmpty(entry.Assembly))
-                return entry.Assembly;
-
-            return fallback;
         }
 
         public T Configure<T>(string pluginId, T plugin) where T : class, IPlugin

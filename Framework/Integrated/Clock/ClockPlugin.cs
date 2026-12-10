@@ -25,7 +25,6 @@ namespace ObFramework.Integrated.Clock
             _dispatcher = new FrameDispatcher();
             _entries = new List<TimerEntry>();
         }
-        void IPlugin.Register(PluginRegistration registration) { }
         Task IPlugin.InitAsync(IPluginContext plugins, CancellationToken ct) => Task.CompletedTask;
         public Task StopAsync(IPluginContext plugins) => Task.CompletedTask;
         public void RegisterTickable(IFrameTickable tickable) => _dispatcher.Register(tickable);

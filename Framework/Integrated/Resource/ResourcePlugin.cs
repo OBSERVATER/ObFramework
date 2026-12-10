@@ -25,7 +25,6 @@ namespace ObFramework.Integrated.Resource
         public Task<IHandle> LoadAssetAsync<T>(string location, CancellationToken ct = default) where T : class => Manager.LoadAssetAsync<T>(location, ct);
         public Task<RawFileHandle> LoadRawFileAsync(string location, CancellationToken ct = default) => Manager.LoadRawFileAsync(location, ct);
 
-        void IPlugin.Register(PluginRegistration registration) { }
         Task IPlugin.InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

@@ -10,7 +10,6 @@ public class PluginHostTest
         private readonly List<string> _events;
         public int Stops { get; private set; }
         public CounterPlugin(List<string> events) => _events = events;
-        public void Register(PluginRegistration registration) { }
         public Task InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             _events.Add("counter:init");
@@ -28,7 +27,6 @@ public class PluginHostTest
     {
         private readonly List<string> _events;
         public ConsumerPlugin(List<string> events) => _events = events;
-        public void Register(PluginRegistration registration) => registration.Require<CounterPlugin>();
         public Task InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             Assert.That(plugins.Get<CounterPlugin>().Stops, Is.Zero);

@@ -24,7 +24,8 @@ public static class PluginGenerator
         using System;
         using System.Collections.Generic;
         using ObFramework.Core;
-        sb.AppendLine();
+        using ObFramework.Core.Plugins.Ini;
+
         namespace ObFramework.Generated
         {
             public static class GeneratedPluginRegistry
@@ -32,9 +33,9 @@ public static class PluginGenerator
                 public static IPlugin[] CreatePlugins(PluginIniRuntime runtime)
                 {
                     if (runtime == null) throw new ArgumentNullException(nameof(runtime));
-                    var plugins = new List<IPlugin>({orderedEnabled.Count});
-                    @CONTENT
-                    return plugins.ToArray()
+                    var plugins = new List<IPlugin>(@COUNT);
+        @CONTENT
+                    return plugins.ToArray();
                 }
             }
         }
@@ -140,7 +141,10 @@ public static class PluginGenerator
             sb.AppendLine($"            if (runtime.IsEnabled(\"{id}\"))");
             sb.AppendLine($"                plugins.Add(runtime.Configure(\"{id}\", new global::{entryType}()));");
         }
-        return CodeTemplate.Replace("@CONTENT", sb.ToString());
+
+        return CodeTemplate
+            .Replace("@COUNT", orderedEnabled.Count.ToString())
+            .Replace("@CONTENT", sb.ToString().TrimEnd('\r', '\n'));
     }
 
     private static Dictionary<string, string> MergeConfig(

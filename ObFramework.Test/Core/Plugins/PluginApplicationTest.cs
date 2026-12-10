@@ -12,7 +12,6 @@ public class PluginApplicationTest
         public List<string> Events { get; } = new();
         public TaskCompletionSource<bool>? Pending;
         public Exception? RollbackFailure;
-        public void Register(PluginRegistration registration) { }
         public async Task InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             Events.Add("plugin-start");

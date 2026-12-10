@@ -35,14 +35,6 @@ namespace ObFramework.Integrated.GAS
                 _library.RegisterAttribute(key);
         }
 
-        void IPlugin.Register(PluginRegistration registration)
-        {
-            registration.Require<ClockPlugin>();
-
-            if (_loadConfig)
-                registration.Require<ConfigPlugin>();
-        }
-
         public Task InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

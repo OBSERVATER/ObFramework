@@ -26,7 +26,6 @@ namespace ObFramework.Integrated.Save
         public Task LoadAsync(string slotId) => Manager.LoadAsync(slotId);
         public Task SaveAsync(string slotId) => Manager.SaveAsync(slotId);
 
-        void IPlugin.Register(PluginRegistration registration) { }
         Task IPlugin.InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

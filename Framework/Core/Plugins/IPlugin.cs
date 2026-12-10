@@ -6,7 +6,6 @@ namespace ObFramework.Core
 {
     public interface IPlugin
     {
-        void Register(PluginRegistration registration);
         Task InitAsync(IPluginContext plugins, CancellationToken ct);
         Task StopAsync(IPluginContext plugins);
     }
@@ -16,7 +15,7 @@ namespace ObFramework.Core
         T Get<T>() where T : class, IPlugin;
     }
 
-    internal interface IPluginCanConfig
+    public interface IPluginCanConfig
     {
         void Configure(IReadOnlyDictionary<string,string> content);
     }

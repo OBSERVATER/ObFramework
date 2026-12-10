@@ -29,7 +29,6 @@ namespace ObFramework.Integrated.Diagnostics
         }
 
         public ILogger GetLogger(string source) => _manager.GetLogger(source);
-        void IPlugin.Register(PluginRegistration registration) { }
 
         Task IPlugin.InitAsync(IPluginContext plugins, CancellationToken ct)
         {

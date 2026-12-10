@@ -4,3 +4,4 @@
 4. gamelauncher只负责启动加载，不要往里面堆业务逻辑
 5. 不要在view上面写业务,用command转发
 6. getsystem和getmodel使用接口而不是继承类
+7. 禁止用插件编写业务代码，一般都用system或者model，plugin的定位是泛用工具集
