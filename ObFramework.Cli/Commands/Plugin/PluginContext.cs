@@ -20,7 +20,7 @@ public sealed class PluginContext
     public string DisabledPluginsDir { get; }
     public string PluginsIniPath { get; }
     public string GeneratedRegistryPath { get; }
-
+    public string MsBuildPropsPath => Path.Combine(ProjectRoot, ".obf", "ObFramework.Plugins.g.props");
     private PluginContext(
         string projectRoot,
         SetupJsonDocument setupDocument,

@@ -133,26 +133,18 @@ public static class PluginInstaller
         ValidateSafePluginId(manifest.Id);
 
         if (manifest.Engine != EEngineKind.Any && manifest.Engine != ctx.Engine)
-            throw new InvalidOperationException(
-                $"Plugin '{manifest.Id}' targets '{manifest.Engine}', which is incompatible with current project engine '{ctx.Engine}'.");
+            throw new InvalidOperationException($"Plugin '{manifest.Id}' targets '{manifest.Engine}', which is incompatible with current project engine '{ctx.Engine}'.");
 
         var existingAll = PluginCatalog.Scan(ctx, includeIncompatible: true);
         if (existingAll.Any(x => string.Equals(x.Manifest.Id, manifest.Id, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException(
-                $"Plugin '{manifest.Id}' already exists. Remove it first before reinstalling.");
+            throw new InvalidOperationException($"Plugin '{manifest.Id}' already exists. Remove it first before reinstalling.");
 
-        if (manifest.PayloadType == EPayloadType.DLL)
-        {
-            string asmFullPath = Path.GetFullPath(Path.Combine(sourceDir, manifest.Assembly));
-            if (!IsSameOrChildPath(asmFullPath, sourceDir) || !File.Exists(asmFullPath))
-                throw new FileNotFoundException(
-                    $"DLL payload '{manifest.Assembly}' declared by '{manifest.Id}' was not found inside '{sourceDir}'.");
-        }
+        PluginDllValidator.ValidateInDirectory(sourceDir, manifest);
 
         if (!installDisabled)
         {
             var enabledIds = existingAll
-                .Where(x => x.IsCompatible && x.IsEnabled)
+                .Where(x => x is { IsCompatible: true, IsEnabled: true })
                 .Select(x => x.Manifest.Id)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -162,9 +154,7 @@ public static class PluginInstaller
                 .ToList();
 
             if (missingDeps.Count > 0)
-                throw new InvalidOperationException(
-                    $"Cannot install '{manifest.Id}' as enabled: missing or disabled dependencies [{string.Join(", ", missingDeps)}]. " +
-                    "Install/enable dependencies first, or pass --disabled.");
+                throw new InvalidOperationException($"Cannot install '{manifest.Id}' as enabled: missing or disabled dependencies [{string.Join(", ", missingDeps)}]. Install/enable dependencies first, or pass --disabled.");
         }
     }
 

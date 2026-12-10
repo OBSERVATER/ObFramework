@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using ObFramework.Core;
+using ObFramework.Core.Plugins.Ini;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -123,6 +124,9 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
         }
         else
         {
+            if (enable && target.Manifest.PayloadType == EPayloadType.DLL)
+                PluginDllValidator.ValidateInDirectory(target.DirectoryPath!, target.Manifest);
+
             string destRoot = enable ? ctx.ActivePluginsDir : ctx.DisabledPluginsDir;
             MoveDirectory(target.DirectoryPath!, destRoot, syncUnityMeta: ctx.Engine == EEngineKind.Unity);
         }
