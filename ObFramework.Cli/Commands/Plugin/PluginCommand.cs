@@ -8,12 +8,16 @@ namespace ObFramework.Cli.Commands.Plugin;
 public sealed class PluginCommandSettings : CommandSettings
 {
     [CommandArgument(0, "[action]")]
-    [Description("Action: list, enable, disable, sync")]
+    [Description("Action: list, add, remove, enable, disable, sync")]
     public string Action { get; init; } = "list";
 
     [CommandArgument(1, "[target]")]
-    [Description("Target plugin id")]
+    [Description("Plugin id (enable/disable/remove) or source directory/.zip path (add)")]
     public string? Target { get; init; }
+
+    [CommandOption("--disabled")]
+    [Description("Install external plugin in disabled state (add only)")]
+    public bool Disabled { get; init; }
 
     [CommandOption("--project <PATH>")]
     [Description("Explicit project root or setup.json path")]
@@ -36,6 +40,8 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
             "enable" => RunToggle(ctx, settings.Target, enable: true),
             "disable" => RunToggle(ctx, settings.Target, enable: false),
             "sync" => RunSync(ctx),
+            "add" => RunAdd(ctx, settings.Target, settings.Disabled),
+            "remove" => RunRemove(ctx, settings.Target),
             _ => Fail($"Unknown action '{settings.Action}'. Use: list, enable, disable, sync.")
         };
     }
@@ -134,7 +140,26 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
             $"[green]Synced {orderedEnabled.Count} enabled plugins -> {Markup.Escape(ctx.PluginsIniPath)}[/]");
         return 0;
     }
+    private static int RunAdd(PluginContext ctx, string? sourcePath, bool installDisabled)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath))
+            return Fail("Source directory or .zip path is required for 'add'.");
 
+        var manifest = PluginInstaller.Add(ctx, sourcePath, installDisabled);
+        string stateLabel = installDisabled ? "disabled" : "enabled";
+        AnsiConsole.MarkupLine($"[green]Added plugin '{Markup.Escape(manifest.Id)}' ({stateLabel}) and synced artifacts.[/]");
+        return 0;
+    }
+
+    private static int RunRemove(PluginContext ctx, string? pluginId)
+    {
+        if (string.IsNullOrWhiteSpace(pluginId))
+            return Fail("Plugin id is required for 'remove'.");
+
+        PluginInstaller.Remove(ctx, pluginId);
+        AnsiConsole.MarkupLine($"[green]Removed plugin '{Markup.Escape(pluginId)}' and synced artifacts.[/]");
+        return 0;
+    }
     private static void MoveDirectory(string sourceDir, string destRoot, bool syncUnityMeta)
     {
         string trimmed = Path.TrimEndingDirectorySeparator(sourceDir);
