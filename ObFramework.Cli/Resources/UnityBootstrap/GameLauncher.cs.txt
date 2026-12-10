@@ -11,15 +11,7 @@ namespace Game.Bootstrap
 
         protected override PluginApplication CreateApplication() => new GameApplication(ConfigurePlugins());
 
-        private IPlugin[] ConfigurePlugins()
-        {
-            // Create and configure the game's Unity plugins here.
-            // Access the initialized UI root through UnityRuntimeHost.Current.RuntimeUIRoot.
-            return new IPlugin[]
-            {
-                new ClockPlugin(1f / 30f)
-            };
-        }
+        protected sealed override IPlugin[] CreatePlugins() => GeneratedPluginRegistry.CreatePlugins(UnityPluginIniLoader.Load());
 
         public override Task StartGameAsync()
         {

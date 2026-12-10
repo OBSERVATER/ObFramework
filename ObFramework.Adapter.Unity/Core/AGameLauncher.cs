@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using ObFramework.Adapter.Unity.UI;
 using ObFramework.Core;
 using UnityEngine;
 

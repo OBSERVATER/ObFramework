@@ -9,5 +9,5 @@ namespace ObFrameworkBootstrap;
 [UClass]
 public partial class AObFrameworkLauncher : AGameLauncher
 {
-    protected override PluginApplication CreateApplication() => new GameApplication([new ClockPlugin(1f / 30f)]);
+     protected override PluginApplication CreateApplication() => new GameApplication(GeneratedPluginRegistry.CreatePlugins(UnrealPluginIniLoader.Load()));
 }

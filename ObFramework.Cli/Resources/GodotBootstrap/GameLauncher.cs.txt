@@ -1,0 +1,11 @@
+using ObFramework.Adapter.Godot.Core;
+using ObFramework.Core;
+using ObFramework.Generated;
+
+namespace Game.Bootstrap
+{
+    public sealed partial class GameLauncher : AGameLauncher
+    {
+        protected override PluginApplication CreateApplication() => new GameApplication(GeneratedPluginRegistry.CreatePlugins(GodotPluginIniLoader.Load()));
+    }
+}
