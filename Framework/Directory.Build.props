@@ -1,5 +1,9 @@
 <Project>
-    <PropertyGroup>
-        <LangVersion>9.0</LangVersion>
-    </PropertyGroup>
+  <!-- Import the repository-wide packaging baseline; MSBuild stops at the nearest
+       Directory.Build.props, so the Framework folder forwards to it explicitly. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
+
+  <PropertyGroup>
+    <LangVersion>9.0</LangVersion>
+  </PropertyGroup>
 </Project>

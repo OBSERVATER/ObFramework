@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  RELEASE_DEPENDENCIES: ObFramework ObFramework.Adapter.Unity ObFramework.Adapter.Godot ObFramework.Adapter.UnrealSharp
+  RELEASE_DEPENDENCIES: ObFramework ObFramework.Plugins.Core ObFramework.Unity ObFramework.Godot ObFramework.UnrealSharp
 
 jobs:
   test:
@@ -133,14 +133,16 @@ jobs:
           fi
           dotnet pack Framework/ObFramework.csproj --configuration Release \
             "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages" "${validation[@]}"
+          dotnet pack Plugins/Core/ObFramework.Plugins.Core.csproj --configuration Release \
+            "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages"
+          dotnet pack Plugins/Unity/ObFramework.Plugins.Unity.csproj --configuration Release \
+            "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages"
+          dotnet pack Plugins/Godot/ObFramework.Plugins.Godot.csproj --configuration Release \
+            "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages"
+          dotnet pack Plugins/UnrealSharp/ObFramework.Plugins.UnrealSharp.csproj --configuration Release \
+            "-p:Version=$RELEASE_VERSION" -p:PackUnrealSharpSources=true --output "$RUNNER_TEMP/packages"
           dotnet pack ObFramework.Cli/ObFramework.Cli.csproj --configuration Release \
             "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages"
-          dotnet pack ObFramework.Adapter.Unity/ObFramework.Adapter.Unity.csproj --configuration Release \
-            "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages" "${validation[@]}"
-          dotnet pack ObFramework.Adapter.Godot/ObFramework.Adapter.Godot.csproj --configuration Release \
-            "-p:Version=$RELEASE_VERSION" --output "$RUNNER_TEMP/packages"
-          dotnet pack ObFramework.Adapter.UnrealSharp/ObFramework.Adapter.UnrealSharp.csproj --configuration Release \
-            "-p:Version=$RELEASE_VERSION" -p:PackUnrealSharpSources=true --output "$RUNNER_TEMP/packages"
 
       - uses: actions/upload-artifact@v7
         if: steps.version.outputs.version != ''

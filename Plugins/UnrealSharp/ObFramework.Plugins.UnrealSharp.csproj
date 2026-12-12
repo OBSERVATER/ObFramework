@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>UnrealSharp plugin entry points for ObFramework (Resource) built on ObFramework.Adapter.UnrealSharp.</Description>
+    <Description>UnrealSharp plugin entry points for ObFramework (Resource), shipped as a source package that the UnrealSharp managed project compiles and weaves.</Description>
     <PackageTags>ObFramework;Plugins;UnrealSharp</PackageTags>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
@@ -12,11 +12,43 @@
     <DefineConstants Condition="'$(UETargetType)' == 'Editor'">$(DefineConstants);WITH_EDITOR</DefineConstants>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
+    <IsPackable>true</IsPackable>
+    <PackageId>ObFramework.UnrealSharp</PackageId>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuspecFile>Packaging/ObFramework.UnrealSharp.nuspec</NuspecFile>
+    <NuspecBasePath>$(MSBuildProjectDirectory)</NuspecBasePath>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\ObFramework.Adapter.UnrealSharp\ObFramework.Adapter.UnrealSharp.csproj" />
+    <!-- Only dependency of the source package; the adapter and plugin assemblies are compiled
+         from the shipped sources by the consumer's UnrealSharp managed project. -->
     <ProjectReference Include="..\Core\ObFramework.Plugins.Core.csproj" />
+    <!-- Build-only: the analyzer is embedded below and must never become a package dependency. -->
+    <ProjectReference Include="..\..\ObFramework.Generator.UnrealSharp\ObFramework.Generator.UnrealSharp.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+
+  <!-- Normal builds compile the entry type against the adapter. CI packs the source package
+       without an Unreal Engine installation (PackUnrealSharpSources=true skips both). -->
+  <ItemGroup Condition="'$(PackUnrealSharpSources)' != 'true'">
+    <Compile Include="Resource\**\*.cs" />
+    <ProjectReference Include="..\..\ObFramework.Adapter.UnrealSharp\ObFramework.Adapter.UnrealSharp.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="SetUnrealSharpPackageProperties" BeforeTargets="_GetOutputItemsFromPack;GenerateNuspec">
+    <MSBuild Projects="..\..\Framework\ObFramework.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ObfUnrealFrameworkOutput" />
+    </MSBuild>
+    <MSBuild Projects="..\Core\ObFramework.Plugins.Core.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ObfUnrealCoreOutput" />
+    </MSBuild>
+    <MSBuild Projects="..\..\ObFramework.Generator.UnrealSharp\ObFramework.Generator.UnrealSharp.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ObfUnrealGeneratorOutput" />
+    </MSBuild>
+    <PropertyGroup>
+      <NuspecProperties>version=$(PackageVersion);unrealGeneratorDll=@(_ObfUnrealGeneratorOutput);runtimeDeps=@(_ObfUnrealFrameworkOutput->'%(RootDir)%(Directory)%(Filename).deps.json');coreDeps=@(_ObfUnrealCoreOutput->'%(RootDir)%(Directory)%(Filename).deps.json')</NuspecProperties>
+    </PropertyGroup>
+  </Target>
 
 </Project>

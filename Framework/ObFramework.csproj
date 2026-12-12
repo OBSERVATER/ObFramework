@@ -10,6 +10,8 @@
     <NoWarn>$(NoWarn);1591</NoWarn>
     <EnableNETAnalyzers>False</EnableNETAnalyzers>
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
+    <IsPackable>true</IsPackable>
+    <PackageId>ObFramework</PackageId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -63,4 +65,22 @@
     <None Remove="README.md" />
     <None Include="README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
+
+  <!-- The runtime package carries the core Roslyn generator; engine packages carry their own
+       engine generator. The generator project is build-only and must never become a dependency. -->
+  <ItemGroup>
+    <ProjectReference Include="..\ObFramework.Generator\ObFramework.Generator.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="IncludeCoreGeneratorInPackage" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="..\ObFramework.Generator\ObFramework.Generator.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ObfCoreGeneratorOutput" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_ObfCoreGeneratorOutput)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
 </Project>

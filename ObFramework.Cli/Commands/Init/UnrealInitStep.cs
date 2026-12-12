@@ -8,7 +8,8 @@ namespace ObFramework.Cli.Commands.Init;
 
 internal sealed class UnrealInitStep : IPipelineStep<InitContext>
 {
-    private const string PackageId = "ObFramework.Adapter.UnrealSharp";
+    private const string PackageId = "ObFramework.UnrealSharp";
+    private const string AdapterAssemblyName = "ObFramework.Adapter.UnrealSharp";
     private const string LauncherName = "ObFrameworkLauncher.cs";
     private const string FeedLabel = "ObFrameworkUnreal";
     // The original CLI launcher contained the application inline. Only upgrade that exact starter.
@@ -42,7 +43,7 @@ internal sealed class UnrealInitStep : IPipelineStep<InitContext>
         InstallLauncher(Path.GetDirectoryName(csproj)!);
         project.BuildManagedProjects(context);
 
-        var adapter = Path.Combine(project.ManagedOutput, PackageId + ".dll");
+        var adapter = Path.Combine(project.ManagedOutput, AdapterAssemblyName + ".dll");
         var manifest = Path.Combine(project.ManagedOutput, "ObFramework.LoadOrder.json");
         if (!File.Exists(adapter) || !File.Exists(manifest))
             throw new InvalidOperationException($"The UnrealSharp build must stage '{adapter}' and '{manifest}'. Check the package version and build output.");

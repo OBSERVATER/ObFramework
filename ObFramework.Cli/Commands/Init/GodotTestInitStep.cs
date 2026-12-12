@@ -54,7 +54,7 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
             .SelectMany(group => group.Elements()).Where(item => item.Name.LocalName is "Reference" or "Analyzer" or "PackageReference" or "ProjectReference")
             .Select(GetReferenceName)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var hasRuntime = references.Contains("ObFramework") || references.Contains("ObFramework.Adapter.Godot");
+        var hasRuntime = references.Contains("ObFramework") || references.Contains("ObFramework.Godot") || references.Contains("ObFramework.Adapter.Godot");
         var installRuntime = !hasRuntime && (!skipPackages || oldItems?.Element(ns + "PackageReference") != null);
 
         var items = new XElement(ns + "ItemGroup", new XAttribute("Label", Label),
@@ -63,7 +63,8 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
             items.Add(new XElement(ns + "Compile", new XAttribute("Remove", ManagedTestScaffold.BusinessDirectoryName + "/**/*.cs")));
         if (installRuntime)
         {
-            foreach (string packageId in new[] { "ObFramework", "ObFramework.Plugins.Core", "ObFramework.Plugins.Godot" })
+            // ObFramework.Plugins.Core comes transitively from ObFramework.Godot.
+            foreach (string packageId in new[] { "ObFramework", "ObFramework.Godot" })
             {
                 items.Add(new XElement(ns + "PackageReference", new XAttribute("Include", packageId),
                     new XElement(ns + "Version", new XAttribute("Condition", "'$(ManagePackageVersionsCentrally)' != 'true'"), "$(ObFrameworkPackageVersion)"),
@@ -71,7 +72,8 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
             }
         }
         var adapterSuppliesAnalyzers = project.Elements(ns + "ItemGroup").Elements(ns + "PackageReference")
-            .Any(item => string.Equals((string?)item.Attribute("Include"), "ObFramework.Adapter.Godot", StringComparison.OrdinalIgnoreCase)
+            .Any(item => string.Equals((string?)item.Attribute("Include"), "ObFramework.Godot", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals((string?)item.Attribute("Include"), "ObFramework.Adapter.Godot", StringComparison.OrdinalIgnoreCase)
                 && !((string?)item.Attribute("ExcludeAssets") ?? (string?)item.Element(ns + "ExcludeAssets") ?? "")
                     .Split(';').Any(asset => asset.Trim().Equals("analyzers", StringComparison.OrdinalIgnoreCase) ||
                                             asset.Trim().Equals("all", StringComparison.OrdinalIgnoreCase)));

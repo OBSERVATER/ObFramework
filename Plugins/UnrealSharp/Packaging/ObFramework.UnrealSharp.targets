@@ -1,0 +1,32 @@
+<Project>
+    <!-- UnrealSharp's Editor compiler compiles and weaves the adapter + plugin sources shipped by
+         ObFramework.UnrealSharp. The package has no lib assemblies on purpose. -->
+    <PropertyGroup>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+        <ObFrameworkUnrealSharpAdapterSources Condition="Exists('$(MSBuildThisFileDirectory)../../adapter')">true</ObFrameworkUnrealSharpAdapterSources>
+        <_ObFrameworkAdapterManifest Condition="'$(UETargetType)' == '' Or '$(UETargetType)' == 'Editor'">ObFramework.LoadOrder.json</_ObFrameworkAdapterManifest>
+        <_ObFrameworkAdapterManifest Condition="'$(_ObFrameworkAdapterManifest)' == ''">ObFramework.Game.LoadOrder.json</_ObFrameworkAdapterManifest>
+    </PropertyGroup>
+    <!-- Runtime assemblies are loaded by UnrealSharp in LoadOrder order; stage the manifests and
+         the dependency files for ObFramework and the split-out ObFramework.Plugins.Core. -->
+    <ItemGroup>
+        <None Include="$(MSBuildThisFileDirectory)$(_ObFrameworkAdapterManifest)"
+              Link="ObFramework.LoadOrder.json"
+              CopyToOutputDirectory="Always"
+              CopyToPublishDirectory="Always" />
+        <None Include="$(MSBuildThisFileDirectory)ObFramework.Runtime.LoadOrder.json;$(MSBuildThisFileDirectory)ObFramework.deps.json;$(MSBuildThisFileDirectory)ObFramework.Plugins.Core.deps.json"
+              Link="%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(ObFrameworkCompileUnrealSharpAdapter)' == 'true'">
+        <Compile Include="$(MSBuildThisFileDirectory)../../adapter/**/*.cs" />
+    </ItemGroup>
+    <Target Name="StageUnrealSharpAdapterDeps" BeforeTargets="AssignTargetPaths"
+            Condition="'$(ObFrameworkCompileUnrealSharpAdapter)' == 'true'">
+        <ItemGroup>
+            <None Include="$(ProjectDepsFilePath)" Link="ObFramework.Adapter.UnrealSharp.deps.json"
+                  CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+</Project>

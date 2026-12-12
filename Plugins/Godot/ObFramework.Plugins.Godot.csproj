@@ -8,11 +8,36 @@
     <LangVersion>9</LangVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
+    <IsPackable>true</IsPackable>
+    <PackageId>ObFramework.Godot</PackageId>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeBundledGodotAdapterInPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\ObFramework.Adapter.Godot\ObFramework.Adapter.Godot.csproj" />
+    <!-- Shipped inside this package's lib folder; never a NuGet dependency. GodotSharp comes from the engine. -->
+    <ProjectReference Include="..\..\ObFramework.Adapter.Godot\ObFramework.Adapter.Godot.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\Core\ObFramework.Plugins.Core.csproj" />
+    <!-- Build-only: the analyzer is embedded below and must never become a package dependency. -->
+    <ProjectReference Include="..\..\ObFramework.Generator.Godot\ObFramework.Generator.Godot.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+
+  <Target Name="IncludeBundledGodotAdapterInPackage" DependsOnTargets="BuildOnlySettings;ResolveReferences">
+    <ItemGroup>
+      <BuildOutputInPackage Include="$(OutputPath)ObFramework.Adapter.Godot.dll" />
+      <BuildOutputInPackage Include="$(OutputPath)ObFramework.Adapter.Godot.xml"
+                            Condition="Exists('$(OutputPath)ObFramework.Adapter.Godot.xml')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="IncludeGodotGeneratorInPackage" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="..\..\ObFramework.Generator.Godot\ObFramework.Generator.Godot.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ObfGodotGeneratorOutput" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_ObfGodotGeneratorOutput)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>

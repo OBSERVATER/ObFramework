@@ -6,7 +6,8 @@ internal static class UnrealAdapterProject
 {
     private const string OwnerLabel = "ObFrameworkUnrealSharpAdapter";
     private const string ProjectFile = "ObFramework.Adapter.UnrealSharp.csproj";
-    private const string PackageId = "ObFramework.Adapter.UnrealSharp";
+    private const string PackageId = "ObFramework.UnrealSharp";
+    private const string LegacyPackageId = "ObFramework.Adapter.UnrealSharp";
 
     public static void Install(InitContext context, string directory, string gameProject, string version)
     {
@@ -16,11 +17,16 @@ internal static class UnrealAdapterProject
         if (project.Root?.Elements("PropertyGroup").Any(group => (string?)group.Attribute("Label") == OwnerLabel) != true)
             throw new InvalidOperationException($"An existing project occupies the ObFramework adapter path '{path}'.");
 
+        // ObFramework.UnrealSharp is a source package: the scaffold project compiles and weaves the
+        // adapter and plugin sources, so no compiled adapter reference is added here.
         var package = project.Root.Elements("ItemGroup").Elements("PackageReference")
-            .Single(reference => (string?)reference.Attribute("Include") == PackageId);
+                          .FirstOrDefault(reference => Matches(reference, PackageId))
+                      ?? project.Root.Elements("ItemGroup").Elements("PackageReference")
+                          .FirstOrDefault(reference => Matches(reference, LegacyPackageId))
+                      ?? throw new InvalidOperationException(
+                          $"The UnrealSharp adapter project '{path}' must reference the '{PackageId}' package.");
+        package.SetAttributeValue("Include", PackageId);
         package.SetAttributeValue("Version", $"[{version}]");
-        EnsurePackage(project.Root, "ObFramework.Plugins.Core", version);
-        EnsurePackage(project.Root, "ObFramework.Plugins.UnrealSharp", version);
 
         var settings = project.Root.Elements("PropertyGroup").Single(group => (string?)group.Attribute("Label") == OwnerLabel);
         if (context.Source is { } source)
@@ -42,21 +48,8 @@ internal static class UnrealAdapterProject
         }
     }
 
-    /// <summary>Adds an official plugin package reference when the adapter project does not have one.</summary>
-    private static void EnsurePackage(XElement project, string packageId, string version)
-    {
-        var existing = project.Elements("ItemGroup").Elements("PackageReference")
-            .FirstOrDefault(reference => string.Equals((string?)reference.Attribute("Include"), packageId, StringComparison.OrdinalIgnoreCase));
-        if (existing != null)
-        {
-            existing.SetAttributeValue("Version", $"[{version}]");
-            return;
-        }
-
-        project.Add(new XText("\n  "), new XElement("ItemGroup", new XText("\n    "),
-            new XElement("PackageReference", new XAttribute("Include", packageId), new XAttribute("Version", $"[{version}]")),
-            new XText("\n  ")));
-    }
+    private static bool Matches(XElement reference, string packageId) =>
+        string.Equals((string?)reference.Attribute("Include"), packageId, StringComparison.OrdinalIgnoreCase);
 
     private static XDocument LoadTemplate()
     {

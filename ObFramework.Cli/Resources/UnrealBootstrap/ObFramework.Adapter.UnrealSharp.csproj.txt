@@ -13,7 +13,7 @@
     <DefineConstants Condition="'$(UETargetType)' == 'Editor'">$(DefineConstants);WITH_EDITOR</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="ObFramework.Adapter.UnrealSharp" ExcludeAssets="analyzers" />
+    <PackageReference Include="ObFramework.UnrealSharp" ExcludeAssets="analyzers" />
     <Reference Include="UnrealSharp.StaticVars">
       <HintPath>$(UnrealSharpPluginDir)Binaries/Managed/$(TargetFramework)/UnrealSharp.StaticVars.dll</HintPath>
       <Private>false</Private>
@@ -21,6 +21,6 @@
   </ItemGroup>
   <Target Name="RequireUnrealSharpAdapterSources" BeforeTargets="CoreCompile"
           Condition="'$(ObFrameworkUnrealSharpAdapterSources)' != 'true'">
-    <Error Text="This project requires a source package of ObFramework.Adapter.UnrealSharp. Run ob init with a matching CLI or select a source package with --package-version." />
+    <Error Text="This project requires the ObFramework.UnrealSharp source package. Run ob init with a matching CLI or select a source package with --package-version." />
   </Target>
 </Project>

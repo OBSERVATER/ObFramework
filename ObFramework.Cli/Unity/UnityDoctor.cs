@@ -47,17 +47,20 @@ internal static class UnityDoctor
             var layout = new NuGetLayout(root);
             Require(File.Exists(layout.Config) && File.Exists(layout.Packages), "NuGet configuration/package list is missing; run ob init.");
             var packages = XDocument.Load(layout.Packages).Root!.Elements("package").ToArray();
-            foreach (var id in new[] { "ObFramework", "ObFramework.Adapter.Unity" })
+            foreach (var (id, assemblyName) in new[] { ("ObFramework", "ObFramework"), ("ObFramework.Unity", "ObFramework.Plugins.Unity") })
             {
                 var entry = packages.SingleOrDefault(x => string.Equals((string?)x.Attribute("id"), id, StringComparison.OrdinalIgnoreCase));
                 Require(entry != null, $"{id} is absent from packages.config.");
                 var version = (string?)entry!.Attribute("version");
-                var dll = FindDll(layout.Repository, id + ".dll");
-                Require(dll.Length == 1, $"Expected one installed {id}.dll; found {dll.Length}. Restore packages/remove duplicates.");
+                var dll = FindDll(layout.Repository, assemblyName + ".dll");
+                Require(dll.Length == 1, $"Expected one installed {assemblyName}.dll; found {dll.Length}. Restore packages/remove duplicates.");
                 var selected = UnityProject.LoadObject(Path.Combine(root, "setup.json"))["modules"]?["installation"]?["frameworkVersion"]?.GetValue<string>();
                 Require(selected == null || version == selected, $"{id} {version} differs from selected framework version {selected}.");
-                Require(!AssemblyReferences(dll[0]).Any(x => x is "Unity.Addressables" or "Unity.ResourceManager"), $"{id}.dll still depends on Addressables; rebuild/install the decoupled package.");
+                Require(!AssemblyReferences(dll[0]).Any(x => x is "Unity.Addressables" or "Unity.ResourceManager"), $"{assemblyName}.dll still depends on Addressables; rebuild/install the decoupled package.");
             }
+            var bundledAdapter = FindDll(layout.Repository, "ObFramework.Adapter.Unity.dll");
+            Require(bundledAdapter.Length == 1, $"Expected one installed ObFramework.Adapter.Unity.dll; found {bundledAdapter.Length}. Restore packages/remove duplicates.");
+            Require(!AssemblyReferences(bundledAdapter[0]).Any(x => x is "Unity.Addressables" or "Unity.ResourceManager"), "ObFramework.Adapter.Unity.dll still depends on Addressables; rebuild/install the decoupled package.");
             foreach (var package in packages)
             {
                 var folder = Path.Combine(layout.Repository, $"{(string?)package.Attribute("id")}.{(string?)package.Attribute("version")}");

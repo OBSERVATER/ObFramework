@@ -8,9 +8,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <StartupObject>ObFramework.Cli.Program</StartupObject>
-	<PackAsTool>true</PackAsTool>
-	<ToolCommandName>ob</ToolCommandName>
-	<PackageOutputPath>./nupkg</PackageOutputPath>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>ob</ToolCommandName>
+    <PackageOutputPath>./nupkg</PackageOutputPath>
+    <IsPackable>true</IsPackable>
+    <PackageId>ObFramework.Cli</PackageId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -30,17 +32,17 @@
   </PropertyGroup>
 
   <ItemGroup>
-		<EmbeddedResource Include="Templates\*.tpl" LogicalName="%(Filename)%(Extension)" />
-        <EmbeddedResource Include="Resources\LubanTemplates\cs-newtonsoft-json\*.sbn"
-                          LogicalName="ObFramework.Cli.LubanTemplates/cs-newtonsoft-json/%(Filename)%(Extension)" />
-		<EmbeddedResource Include="Resources\UnityDeployPlan\deploy-manifest.json"
-						  LogicalName="ObFramework.Cli.UnityDeployPlan/deploy-manifest.json" />
-		<EmbeddedResource Include="..\ObFramework.Adapter.Unity\EditorDeploy\**\*"
-						  LogicalName="ObFramework.Cli.UnityEditorDeploy/%(RecursiveDir)%(Filename)%(Extension)"
-						  WithCulture="false" />
-        <EmbeddedResource Include="..\Plugins\**\manifest.json" WithCulture="false"
-                          LogicalName="ObFramework.Cli.BuiltinManifests.%(RecursiveDir)%(Filename)%(Extension)" />
-	</ItemGroup>
+    <EmbeddedResource Include="Templates\*.tpl" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\LubanTemplates\cs-newtonsoft-json\*.sbn"
+                      LogicalName="ObFramework.Cli.LubanTemplates/cs-newtonsoft-json/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\UnityDeployPlan\deploy-manifest.json"
+                      LogicalName="ObFramework.Cli.UnityDeployPlan/deploy-manifest.json" />
+    <EmbeddedResource Include="..\ObFramework.Adapter.Unity\EditorDeploy\**\*"
+                      LogicalName="ObFramework.Cli.UnityEditorDeploy/%(RecursiveDir)%(Filename)%(Extension)"
+                      WithCulture="false" />
+    <EmbeddedResource Include="..\Plugins\**\manifest.json" WithCulture="false"
+                      LogicalName="ObFramework.Cli.BuiltinManifests.%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
   <Target Name="EmbedObfUnityGeneratorAnalyzer" BeforeTargets="AssignTargetPaths">
     <Error Condition="!$([System.IO.File]::Exists('$(ObfUnityGeneratorDll)'))"
            Text="ObFramework.Generator.Unity.dll was not found at $(ObfUnityGeneratorDll). Build ObFramework.Generator.Unity first (or build the CLI project normally, which builds it) so `ob init` can install the Unity Roslyn analyzer." />
@@ -53,15 +55,15 @@
     </ItemGroup>
   </Target>
 
-    <ItemGroup>
-      <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
-      <PackageReference Include="SharpCompress" Version="0.50.9" />
-      <PackageReference Include="NuGet.Versioning" Version="7.0.0" />
-    </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
+    <PackageReference Include="SharpCompress" Version="0.50.9" />
+    <PackageReference Include="NuGet.Versioning" Version="7.0.0" />
+  </ItemGroup>
 
-    <ItemGroup>
-      <Compile Remove="Config\ConfigCliModule.cs" />
-    </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Config\ConfigCliModule.cs" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources/UnityEditorDeploy/Analyzers/*.meta" LogicalName="ObFramework.Cli.UnityEditorDeploy/Analyzers/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../ObFramework.Adapter.Unity/Asset/UIRoot.prefab;../ObFramework.Adapter.Unity/Asset/UIRoot.prefab.meta"
@@ -73,10 +75,5 @@
     <EmbeddedResource Include="../ObFramework.Adapter.Unity/Integrations/Addressables/*" LogicalName="ObFramework.Cli.Addressables/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Resources/GasStarter/*" LogicalName="GasStarter/%(Filename)%(Extension)" />
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute"><_Parameter1>ObFramework.Test</_Parameter1></AssemblyAttribute>
-  </ItemGroup>
-  <PropertyGroup><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup>
-  <ItemGroup>
-    <None Remove="Resources/UnityGuide.md" />
-    <None Include="Resources/UnityGuide.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 </Project>

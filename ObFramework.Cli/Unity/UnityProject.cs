@@ -42,7 +42,7 @@ internal static class UnityProject
         string? FindVersion(string id) => (string?)entries.SingleOrDefault(entry =>
             string.Equals((string?)entry.Attribute("id"), id, StringComparison.OrdinalIgnoreCase))?.Attribute("version");
         var runtime = FindVersion("ObFramework");
-        var adapter = FindVersion("ObFramework.Adapter.Unity");
+        var adapter = FindVersion("ObFramework.Unity");
         if (runtime == null && adapter == null) return null;
         if (runtime == null || !string.Equals(runtime, adapter, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The Unity project packages differ. Repair them with ob init --package-version <VERSION>.");

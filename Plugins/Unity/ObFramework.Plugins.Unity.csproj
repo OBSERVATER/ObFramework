@@ -8,11 +8,37 @@
     <LangVersion>9</LangVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
+    <IsPackable>true</IsPackable>
+    <PackageId>ObFramework.Unity</PackageId>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeBundledUnityAdapterInPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\ObFramework.Adapter.Unity\ObFramework.Adapter.Unity.csproj" />
+    <!-- Shipped inside this package's lib folder; never a NuGet dependency. -->
+    <ProjectReference Include="..\..\ObFramework.Adapter.Unity\ObFramework.Adapter.Unity.csproj" PrivateAssets="all" />
+    <!-- Declared directly: the adapter reference above does not flow its own dependencies. -->
     <ProjectReference Include="..\Core\ObFramework.Plugins.Core.csproj" />
+    <!-- Build-only: the analyzer is embedded below and must never become a package dependency. -->
+    <ProjectReference Include="..\..\ObFramework.Generator.Unity\ObFramework.Generator.Unity.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+
+  <Target Name="IncludeBundledUnityAdapterInPackage" DependsOnTargets="BuildOnlySettings;ResolveReferences">
+    <ItemGroup>
+      <BuildOutputInPackage Include="$(OutputPath)ObFramework.Adapter.Unity.dll" />
+      <BuildOutputInPackage Include="$(OutputPath)ObFramework.Adapter.Unity.xml"
+                            Condition="Exists('$(OutputPath)ObFramework.Adapter.Unity.xml')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="IncludeUnityGeneratorInPackage" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="..\..\ObFramework.Generator.Unity\ObFramework.Generator.Unity.csproj" Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ObfUnityGeneratorOutput" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_ObfUnityGeneratorOutput)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>
