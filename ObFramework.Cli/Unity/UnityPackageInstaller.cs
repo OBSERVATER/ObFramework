@@ -20,6 +20,8 @@ internal static class UnityPackageInstaller
             references.Add((string)entry.Attribute("id")!, (string)entry.Attribute("version")!);
         references["ObFramework"] = version;
         references["ObFramework.Adapter.Unity"] = version;
+        references["ObFramework.Plugins.Core"] = version;
+        references["ObFramework.Plugins.Unity"] = version;
 
         // Let the SDK's official NuGet resolver compute the full dependency closure. This project
         // lives outside Assets and has no Directory.Build imports from the user's game/repository.
@@ -51,7 +53,7 @@ internal static class UnityPackageInstaller
             {
                 entry = new XElement("package", new XAttribute("id", package.Key));
                 existing.Root.Add(entry);
-                if (package.Key is not ("ObFramework" or "ObFramework.Adapter.Unity")) entry.SetAttributeValue("manuallyInstalled", "false");
+                if (package.Key is not ("ObFramework" or "ObFramework.Adapter.Unity" or "ObFramework.Plugins.Core" or "ObFramework.Plugins.Unity")) entry.SetAttributeValue("manuallyInstalled", "false");
             }
             entry.SetAttributeValue("version", package.Value);
         }

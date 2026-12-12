@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.clock",
+  "name": "Frame Clock",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Any",
+  "entryType": "ObFramework.Integrated.Clock.ClockPlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 0,
+  "required": true,
+  "defaultConfigs": {
+    "TickInterval": "0.0166666667"
+  }
+}

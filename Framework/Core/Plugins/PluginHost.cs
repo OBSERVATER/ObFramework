@@ -5,12 +5,18 @@ using System.Threading.Tasks;
 
 namespace ObFramework.Core
 {
+    /// <summary>
+    /// Runs plugins strictly in the order the caller supplied. The CLI plugin graph sorts
+    /// manifest.json dependencies and loadOrder before constructing the array, so the host performs
+    /// no ordering of its own: Init runs in array order and Stop runs in reverse order.
+    /// </summary>
     public sealed class PluginHost
     {
         private enum HostState { Created, Starting, Ready, Stopping, Closed, Failed }
 
         private readonly List<PluginDescriptor> _plugins = new List<PluginDescriptor>();
         private readonly Dictionary<Type, PluginDescriptor> _byType = new Dictionary<Type, PluginDescriptor>();
+        private readonly PluginPlatformServices _services;
         private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
         private HostState _state;
         private bool _stopRequested;
@@ -19,8 +25,13 @@ namespace ObFramework.Core
 
         public IPluginContext Context { get; }
 
-        public PluginHost(params IPlugin[] plugins)
+        public PluginHost(params IPlugin[] plugins) : this(new PluginPlatformServices(), plugins)
         {
+        }
+
+        public PluginHost(PluginPlatformServices services, params IPlugin[] plugins)
+        {
+            _services = services ?? throw new ArgumentNullException(nameof(services));
             if (plugins == null)
                 throw new ArgumentNullException(nameof(plugins));
 
@@ -65,22 +76,55 @@ namespace ObFramework.Core
                     throw new InvalidOperationException("Plugin context is not ready or has been closed.");
             }
 
-            public T Get<T>() where T : class, IPlugin
+            public T Get<T>() where T : class
             {
                 if (_owner == null)
                     EnsureReady();
                 else if (!_owner.Entered)
                     throw new InvalidOperationException("Plugin lifecycle context is not active.");
 
-                if (!_host._byType.TryGetValue(typeof(T), out var provider))
+                if (!_host.TryResolve(typeof(T), out var provider))
                     throw new InvalidOperationException($"Plugin {typeof(T).FullName} is not enabled.");
 
                 if (_owner != null && provider != _owner && !provider.Ready)
                     throw new InvalidOperationException(
                         $"Plugin {typeof(T).FullName} is not ready for {_owner.Plugin.GetType().FullName}. Check manifest.json dependencies or loadOrder.");
 
-                return (T)provider.Plugin;
+                return (T)(object)provider.Plugin;
             }
+
+            public bool TryGet<T>(out T plugin) where T : class
+            {
+                plugin = null!;
+                if (!_host.TryResolve(typeof(T), out var provider))
+                    return false;
+
+                plugin = (T)(object)provider.Plugin;
+                return true;
+            }
+
+            public T? GetService<T>() where T : class => _host._services.Get<T>();
+        }
+
+        private bool TryResolve(Type contract, out PluginDescriptor provider)
+        {
+            if (_byType.TryGetValue(contract, out provider!))
+                return true;
+
+            // A plugin can be resolved through a contract interface it implements (for example
+            // IFrameClock). This is a linear check over the explicitly supplied plugin array, not an
+            // assembly scan, and the first plugin in construction order wins.
+            foreach (var descriptor in _plugins)
+            {
+                if (contract.IsInstanceOfType(descriptor.Plugin))
+                {
+                    provider = descriptor;
+                    return true;
+                }
+            }
+
+            provider = null!;
+            return false;
         }
 
         private async Task StartCoreAsync(CancellationToken ct)

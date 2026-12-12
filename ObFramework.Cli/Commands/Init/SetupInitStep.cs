@@ -1,7 +1,6 @@
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Config.Modules;
 using ObFramework.Core;
-using ObFramework.Integrated.Diagnostics;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Cli.Commands.Init
@@ -33,11 +32,6 @@ namespace ObFramework.Cli.Commands.Init
             if (context.LubanPaths != null || !document.HasModuleSection("luban"))
             {
                 document.SetModuleConfig("luban", context.LubanPaths ?? new LubanSetupConfig());
-                changed = true;
-            }
-            if (!document.HasModuleSection("diagnostics"))
-            {
-                document.SetModuleConfig("diagnostics", new DiagnosticsOption());
                 changed = true;
             }
             if (changed)

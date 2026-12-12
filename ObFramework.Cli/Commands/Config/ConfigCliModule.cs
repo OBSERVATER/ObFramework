@@ -1,6 +1,5 @@
 using ObFramework.Cli.Commands.Config.Modules;
 using ObFramework.Cli.Core;
-using ObFramework.Integrated.Diagnostics;
 
 namespace ObFramework.Cli.Commands.Config
 {
@@ -36,7 +35,8 @@ namespace ObFramework.Cli.Commands.Config
 
             registry.Register<UnitySetupConfig>("unity", "unity");
             registry.Register<LubanSetupConfig>("luban", "luban");
-            registry.Register<DiagnosticsOption>("diagnostics", "diagnostics");
+            // Diagnostics runtime parameters now live in the plugin's manifest.json defaultConfigs and
+            // plugins.ini; setup.json no longer owns a diagnostics module.
         }
 
         /// <summary>Registers <c>ob config</c> through the existing <c>CliModule.InjectCommand&lt;T&gt;</c> extension point.</summary>

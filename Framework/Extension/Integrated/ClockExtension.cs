@@ -1,20 +1,18 @@
-﻿using System;
 using ObFramework.Core;
 using ObFramework.Integrated.Clock;
 
 namespace ObFramework.Extension.Integrated
 {
+    /// <summary>
+    /// Registers architecture systems on the frame clock. The framework resolves the clock through
+    /// <see cref="IFrameClock"/>, so this file has no compile-time dependency on the Clock plugin.
+    /// Clock-specific helpers live with the plugin in ObFramework.Plugins.Core.
+    /// </summary>
     public static class ClockExtension
     {
         public static void Register(this IFrameTickable tickable, ICanGetPlugin self)
-            => self.GetPlugin<ClockPlugin>().RegisterTickable(tickable);
+            => self.GetPlugin<IFrameClock>().RegisterTickable(tickable);
         public static void UnRegister(this IFrameTickable tickable, ICanGetPlugin self)
-            => self.GetPlugin<ClockPlugin>().UnRegisterTickable(tickable);
-        public static float Elapsed(this ClockPlugin clock, int startTick)
-            => (clock.Tick - startTick) * clock.TickInterval;
-        public static float Remaining(this ClockPlugin clock, int endTick)
-            => Math.Max(0, endTick - clock.Tick) * clock.TickInterval;
-        public static int ToTicks(this ClockPlugin clock, float seconds)
-            => (int)Math.Ceiling(seconds / (double)clock.TickInterval);
+            => self.GetPlugin<IFrameClock>().UnRegisterTickable(tickable);
     }
 }

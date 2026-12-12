@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.ui",
+  "name": "Godot UI",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Godot",
+  "entryType": "ObFramework.Plugins.Godot.UI.GodotUIPlugin",
+  "assembly": "",
+  "dependencies": [
+    "obf.resource"
+  ],
+  "loadOrder": 50,
+  "required": false,
+  "defaultConfigs": {}
+}

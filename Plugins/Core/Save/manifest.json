@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.save",
+  "name": "Save",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Any",
+  "entryType": "ObFramework.Integrated.Save.SavePlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 30,
+  "required": false,
+  "defaultConfigs": {}
+}

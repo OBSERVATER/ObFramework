@@ -32,6 +32,10 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>ObFramework.Test</_Parameter1>
     </AssemblyAttribute>
+    <!-- Built-in plugins live in their own assemblies but keep using the same internal seams the engine adapters use. -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ObFramework.Plugins.Core</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>

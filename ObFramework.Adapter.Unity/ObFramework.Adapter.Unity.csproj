@@ -41,6 +41,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Framework\ObFramework.csproj" />
+      <ProjectReference Include="..\Plugins\Core\ObFramework.Plugins.Core.csproj" />
     </ItemGroup>
 
     <ItemGroup>

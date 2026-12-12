@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.config",
+  "name": "Config",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Any",
+  "entryType": "ObFramework.Integrated.Config.ConfigPlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 35,
+  "required": false,
+  "defaultConfigs": {}
+}

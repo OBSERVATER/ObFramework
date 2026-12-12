@@ -18,7 +18,7 @@ public partial class UObFrameworkSubsystem : UCSGameInstanceSubsystem, IFrameLoo
     private static readonly object LifecycleGate = new();
     private static UObFrameworkSubsystem? _activeSubsystem;
 
-    private ClockPlugin? _clock;
+    private IFrameClock? _clock;
     private Func<bool>? _canContinue;
     private float _accumulator;
 
@@ -110,6 +110,8 @@ public partial class UObFrameworkSubsystem : UCSGameInstanceSubsystem, IFrameLoo
                 var application = request.CreateApplication()
                     ?? throw new InvalidOperationException("The launcher did not create an application.");
                 Application = application;
+                application.AddPlatformService<IPlatformLogSink>(UnrealDiagnostics.CreateLogSink());
+                application.AddPlatformService<IPlatformPaths>(UnrealDiagnostics.CreatePlatformPaths());
                 startup = null;
                 if (!_closed)
                 {
@@ -239,7 +241,7 @@ public partial class UObFrameworkSubsystem : UCSGameInstanceSubsystem, IFrameLoo
         }
     }
 
-    public void Bind(ClockPlugin clock)
+    public void Bind(IFrameClock clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
         if (_closed)

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Engine-neutral built-in ObFramework plugins: Clock, Diagnostics, Config, GAS, Random, Save and the shared UI/Resource plugin implementations.</Description>
+    <PackageTags>ObFramework;Plugins;Core</PackageTags>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>9</LangVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Framework\ObFramework.csproj" />
+  </ItemGroup>
+
+  <!-- The shared UI/Resource plugin implementation exposes the same internal seams the engine
+       adapters used while it lived in the base assembly. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ObFramework.Adapter.Unity</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ObFramework.Adapter.Unity.EditorTools</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ObFramework.Adapter.Godot</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ObFramework.Adapter.UnrealSharp</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

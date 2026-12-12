@@ -1,16 +1,19 @@
-using System.IO;
 using Godot;
-using ObFramework.Integrated.Diagnostics;
-using Serilog.Events;
+using ObFramework.Core;
 
 namespace ObFramework.Adapter.Godot.Diagnostics
 {
+    /// <summary>Supplies the Godot log output port and per-user paths during host startup.</summary>
     public static class GodotDiagnostics
     {
-        public static DiagnosticsPlugin Create()
-        {
-            var level = OS.IsDebugBuild() ? LogEventLevel.Information : LogEventLevel.Warning;
-            return new DiagnosticsPlugin(Path.Combine(OS.GetUserDataDir(), "Logs"), level,new GodotLogSink());
-        }
+        public static IPlatformLogSink CreateLogSink() => new GodotLogSink();
+
+        public static IPlatformPaths CreatePlatformPaths() => new GodotPlatformPaths();
+    }
+
+    /// <summary>Godot per-user directory port.</summary>
+    public sealed class GodotPlatformPaths : IPlatformPaths
+    {
+        public string BaseDirectory => OS.GetUserDataDir();
     }
 }

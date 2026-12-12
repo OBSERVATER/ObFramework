@@ -1,14 +1,14 @@
 using System;
 using Godot;
 using ObFramework.Adapter.Godot.ViewBinding;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core;
 
 namespace ObFramework.Adapter.Godot.Core
 {
     public sealed partial class GodotFrameLoopBridge : Node, IFrameLoopDriver
     {
         private readonly Func<bool> _canDispatch;
-        private ClockPlugin? _clock;
+        private IFrameClock? _clock;
         private GodotLateFrameLoopNode? _late;
 
         public GodotFrameLoopBridge() => _canDispatch = () => _clock != null && (GodotViewBindings.Current?.IsReady ?? true);
@@ -24,7 +24,7 @@ namespace ObFramework.Adapter.Godot.Core
             _late.SetProcess(false);
         }
 
-        public void Bind(ClockPlugin clock)
+        public void Bind(IFrameClock clock)
         {
             ArgumentNullException.ThrowIfNull(clock);
             if (_clock != null) throw new InvalidOperationException("Godot frame loop is already bound.");
@@ -52,7 +52,7 @@ namespace ObFramework.Adapter.Godot.Core
         public override void _PhysicsProcess(double delta) => Dispatch(0, static (clock, _, canContinue) => clock.DispatchFixed(canContinue));
         internal void DispatchLate() => Dispatch(0, static (clock, _, canContinue) => clock.DispatchLate(canContinue));
 
-        private void Dispatch(float delta, Action<ClockPlugin, float, Func<bool>> phase, bool update = false)
+        private void Dispatch(float delta, Action<IFrameClock, float, Func<bool>> phase, bool update = false)
         {
             var clock = _clock;
             if (clock == null || !_canDispatch()) return;

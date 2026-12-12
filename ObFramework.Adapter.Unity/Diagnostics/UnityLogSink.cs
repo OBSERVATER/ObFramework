@@ -1,40 +1,28 @@
-﻿using Cysharp.Text;
-using Serilog.Core;
-using Serilog.Events;
+using System;
+using ObFramework.Core;
 using UnityEngine;
 
 namespace ObFramework.Adapter.Unity.Diagnostics
 {
-    public class UnityLogSink : ILogEventSink
+    /// <summary>Unity implementation of the engine-neutral platform log port.</summary>
+    public sealed class UnityLogSink : IPlatformLogSink
     {
-        public void Emit(LogEvent logEvent)
+        public void Write(EPlatformLogLevel level, string message, Exception? exception)
         {
-            string source = "Global";
-            if (logEvent.Properties.TryGetValue("SourceContext", out var value) && value is ScalarValue scalar)
-                source = scalar.Value?.ToString() ?? "Global";
+            if (exception != null)
+                message = message + "\n" + exception;
 
-            string message = ZString.Format("[{0:HH:mm:ss.fff}][{1}][{2}]{3}",
-                logEvent.Timestamp,
-                logEvent.Level,
-                source,
-                logEvent.RenderMessage());
-
-            if (logEvent.Exception != null)
-                message = ZString.Format("{0}\n{1}", message, logEvent.Exception);
-
-            switch (logEvent.Level)
+            switch (level)
             {
-                case LogEventLevel.Verbose:
-                case LogEventLevel.Debug:
-                case LogEventLevel.Information:
-                    Debug.Log(message);
-                    break;
-                case LogEventLevel.Warning:
+                case EPlatformLogLevel.Warning:
                     Debug.LogWarning(message);
                     break;
-                case LogEventLevel.Error:
-                case LogEventLevel.Fatal:
+                case EPlatformLogLevel.Error:
+                case EPlatformLogLevel.Fatal:
                     Debug.LogError(message);
+                    break;
+                default:
+                    Debug.Log(message);
                     break;
             }
         }

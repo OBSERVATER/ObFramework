@@ -63,9 +63,12 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
             items.Add(new XElement(ns + "Compile", new XAttribute("Remove", ManagedTestScaffold.BusinessDirectoryName + "/**/*.cs")));
         if (installRuntime)
         {
-            items.Add(new XElement(ns + "PackageReference", new XAttribute("Include", "ObFramework"),
-                new XElement(ns + "Version", new XAttribute("Condition", "'$(ManagePackageVersionsCentrally)' != 'true'"), "$(ObFrameworkPackageVersion)"),
-                new XElement(ns + "VersionOverride", new XAttribute("Condition", "'$(ManagePackageVersionsCentrally)' == 'true'"), "$(ObFrameworkPackageVersion)")));
+            foreach (string packageId in new[] { "ObFramework", "ObFramework.Plugins.Core", "ObFramework.Plugins.Godot" })
+            {
+                items.Add(new XElement(ns + "PackageReference", new XAttribute("Include", packageId),
+                    new XElement(ns + "Version", new XAttribute("Condition", "'$(ManagePackageVersionsCentrally)' != 'true'"), "$(ObFrameworkPackageVersion)"),
+                    new XElement(ns + "VersionOverride", new XAttribute("Condition", "'$(ManagePackageVersionsCentrally)' == 'true'"), "$(ObFrameworkPackageVersion)")));
+            }
         }
         var adapterSuppliesAnalyzers = project.Elements(ns + "ItemGroup").Elements(ns + "PackageReference")
             .Any(item => string.Equals((string?)item.Attribute("Include"), "ObFramework.Adapter.Godot", StringComparison.OrdinalIgnoreCase)

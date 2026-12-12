@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.resource",
+  "name": "Godot Resource",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Godot",
+  "entryType": "ObFramework.Plugins.Godot.Resource.GodotResourcePlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 25,
+  "required": false,
+  "defaultConfigs": {}
+}

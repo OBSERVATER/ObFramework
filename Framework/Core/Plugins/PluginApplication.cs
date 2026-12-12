@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Core.Async;
-using ObFramework.Integrated.Clock;
 
 namespace ObFramework.Core
 {
@@ -12,6 +11,7 @@ namespace ObFramework.Core
     {
         private readonly ObExecutionScope _work = new ObExecutionScope();
         private readonly CancellationTokenSource _startup = new CancellationTokenSource();
+        private readonly PluginPlatformServices _platform = new PluginPlatformServices();
         private PluginHost? _host;
         private IArchitecture? _architecture;
         private IApplicationFrameLoopDriver? _applicationDriver;
@@ -30,6 +30,23 @@ namespace ObFramework.Core
         protected abstract Task EnterGameAsync(CancellationToken ct);
         protected virtual Task StopGameAsync() => Task.CompletedTask;
         protected virtual void ReleaseAdapters() { }
+
+        /// <summary>
+        /// Registers a host-supplied platform port (for example an engine log sink). Engine adapters
+        /// call this during host startup, before <see cref="StartAsync(IFrameLoopDriver?)"/>.
+        /// </summary>
+        public void AddPlatformService<T>(T service) where T : class
+        {
+            if (_startTask != null || _stopping)
+                throw new InvalidOperationException("Platform services must be registered before startup.");
+
+            _platform.Add(service);
+        }
+
+        /// <summary>Hook for applications that supply their own platform ports.</summary>
+        protected virtual void ConfigurePlatformServices(PluginPlatformServices services)
+        {
+        }
 
         public Task StartAsync(IFrameLoopDriver? driver = null) => StartAsync(driver, null, null);
 
@@ -52,7 +69,8 @@ namespace ObFramework.Core
                 _applicationDriver = driver as IApplicationFrameLoopDriver;
                 _applicationDriver?.BeginStartup(_startup.Token);
                 ThrowIfStopping();
-                _host = new PluginHost(CreatePlugins());
+                ConfigurePlatformServices(_platform);
+                _host = new PluginHost(_platform, CreatePlugins());
                 ThrowIfStopping();
                 await _host.StartAsync(_startup.Token);
                 ThrowIfStopping();
@@ -64,7 +82,7 @@ namespace ObFramework.Core
                 {
                     _boundDriver = driver;
                     _binding = true;
-                    try { driver.Bind(_host.Context.Get<ClockPlugin>()); }
+                    try { driver.Bind(_host.Context.Get<IFrameClock>()); }
                     finally { _binding = false; }
                 }
                 ThrowIfStopping();

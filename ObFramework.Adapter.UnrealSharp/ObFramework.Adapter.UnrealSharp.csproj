@@ -22,6 +22,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../Framework/ObFramework.csproj" />
+        <ProjectReference Include="../Plugins/Core/ObFramework.Plugins.Core.csproj" />
         <ProjectReference Include="../ObFramework.Generator.UnrealSharp/ObFramework.Generator.UnrealSharp.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <ProjectReference Include="../ObFramework.Generator/ObFramework.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     </ItemGroup>

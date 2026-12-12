@@ -1,0 +1,210 @@
+using System.Reflection;
+using System.Text.Json;
+using ObFramework.Cli.Commands.Config;
+using ObFramework.Cli.Commands.Plugin;
+using ObFramework.Core;
+using ObFramework.Core.Plugins.Ini;
+
+namespace ObFramework.Test.Core.Plugins.Import;
+
+/// <summary>
+/// Guards the official plugin manifests that the CLI embeds and the per-engine scan pipeline that
+/// turns them into plugins.ini and GeneratedPluginRegistry.g.cs.
+/// </summary>
+[TestFixture]
+public sealed class BuiltinPluginManifestTests
+{
+    private string _root = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "obf_builtin_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
+    }
+
+    [Test]
+    public void EmbeddedManifests_ParseStrictly_WithUniqueResourceNames()
+    {
+        var manifests = PluginCatalog.LoadBuiltinManifests();
+
+        Assert.That(manifests, Is.Not.Empty, "The CLI must embed every Plugins/**/manifest.json.");
+        var names = typeof(PluginCatalog).Assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith(PluginCatalog.BuiltinManifestsResourcePrefix, StringComparison.Ordinal) &&
+                           name.EndsWith(PluginCatalog.ManifestFileName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        Assert.That(names, Is.Unique);
+
+        // Same logical id is allowed across engines, but never twice for one engine.
+        var duplicates = manifests
+            .GroupBy(m => (m.Id, m.Engine))
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+        Assert.That(duplicates, Is.Empty);
+
+        Assert.That(manifests.Any(m => m.Id == "obf.clock" && m.Required), Is.True, "obf.clock must be a required core plugin.");
+    }
+
+    [Test]
+    public void EngineNeutralEntryTypes_HavePublicParameterlessConstructors()
+    {
+        var pluginAssembly = typeof(ObFramework.Integrated.Clock.ClockPlugin).Assembly;
+
+        foreach (var manifest in PluginCatalog.LoadBuiltinManifests().Where(m => m.Engine == EEngineKind.Any))
+        {
+            var type = pluginAssembly.GetType(manifest.EntryType, throwOnError: false);
+            Assert.That(type, Is.Not.Null, $"'{manifest.EntryType}' ({manifest.Id}) must live in ObFramework.Plugins.Core.");
+            Assert.That(type!.IsClass && !type.IsAbstract, Is.True, manifest.Id);
+            Assert.That(type.GetConstructor(Type.EmptyTypes), Is.Not.Null,
+                $"'{manifest.Id}' entryType needs a public parameterless constructor for the generated registry.");
+            Assert.That(typeof(IPlugin).IsAssignableFrom(type), Is.True, manifest.Id);
+        }
+    }
+
+    [Test]
+    public void CoreClockAndDiagnostics_AreConfigurable()
+    {
+        var assembly = typeof(ObFramework.Integrated.Diagnostics.DiagnosticsPlugin).Assembly;
+        Assert.That(typeof(IPluginCanConfig).IsAssignableFrom(
+            assembly.GetType("ObFramework.Integrated.Clock.ClockPlugin")), Is.True);
+        Assert.That(typeof(IPluginCanConfig).IsAssignableFrom(
+            assembly.GetType("ObFramework.Integrated.Diagnostics.DiagnosticsPlugin")), Is.True);
+    }
+
+    [TestCase(EEngineKind.Unity)]
+    [TestCase(EEngineKind.Godot)]
+    [TestCase(EEngineKind.UnrealSharp)]
+    public void EachEngine_ScansSortsAndGeneratesWithoutDuplicates(EEngineKind engine)
+    {
+        var ctx = CreateProject(engine);
+        var items = PluginCatalog.Scan(ctx, includeIncompatible: false);
+
+        Assert.That(items.All(x => x.IsCompatible), Is.True);
+        Assert.That(items.Select(x => x.Manifest.Id), Is.Unique);
+        var ordered = PluginGraph.SortEnabled(items);
+        Assert.That(ordered.All(x => x.IsEnabled), Is.True);
+
+        var ini = PluginGenerator.BuildIni(items, ordered, existingIni: null);
+        Assert.That(ini, Does.Contain("[Plugin:obf.clock]"));
+        Assert.That(ini, Does.Contain("Config.TickInterval="));
+
+        var registry = PluginGenerator.BuildRegistry(ordered, items);
+        Assert.That(registry, Does.Contain("new global::ObFramework.Integrated.Clock.ClockPlugin()"));
+        Assert.That(registry, Does.Not.Contain("if (runtime.IsEnabled(\"obf.clock\"))"),
+            "Required core plugins must be registered unconditionally.");
+        Assert.That(registry, Does.Contain("EnsureDependencies(runtime);"));
+
+        switch (engine)
+        {
+            case EEngineKind.Unity:
+                Assert.That(registry, Does.Contain("ObFramework.Plugins.Unity.UI.UnityUIPlugin"));
+                Assert.That(items.Any(x => x.Manifest.Id == "obf.resource"), Is.False);
+                break;
+            case EEngineKind.Godot:
+                Assert.That(registry, Does.Contain("ObFramework.Plugins.Godot.UI.GodotUIPlugin"));
+                Assert.That(registry, Does.Contain("ObFramework.Plugins.Godot.Resource.GodotResourcePlugin"));
+                Assert.That(registry,
+                    Does.Contain("if (runtime.IsEnabled(\"obf.ui\") && !runtime.IsEnabled(\"obf.resource\"))"));
+                break;
+            case EEngineKind.UnrealSharp:
+                Assert.That(registry, Does.Contain("ObFramework.Plugins.UnrealSharp.Resource.UnrealResourcePlugin"));
+                Assert.That(items.Any(x => x.Manifest.Id == "obf.ui"), Is.False);
+                break;
+        }
+    }
+
+    [Test]
+    public void AllEngines_CanBeListedTogether_WithPerEngineDedupeKeys()
+    {
+        var ctx = CreateProject(EEngineKind.Unity);
+        var items = PluginCatalog.Scan(ctx, includeIncompatible: true);
+
+        Assert.That(items.Any(x => x.Manifest.Id == "obf.ui" && x.Manifest.Engine == EEngineKind.Unity), Is.True);
+        Assert.That(items.Any(x => x.Manifest.Id == "obf.ui" && x.Manifest.Engine == EEngineKind.Godot), Is.True);
+        Assert.That(items.Count(x => x.Manifest.Id == "obf.resource"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void RequiredPlugin_CannotBeDisabled_AndStaysRegistered()
+    {
+        var ctx = CreateProject(EEngineKind.Godot);
+
+        ctx.SetBuiltinEnabled("obf.clock", false);
+        var afterManualDisable = PluginCatalog.Scan(ctx, includeIncompatible: false)
+            .Single(x => x.Manifest.Id == "obf.clock");
+        Assert.That(afterManualDisable.Manifest.Required, Is.True);
+        Assert.That(afterManualDisable.IsEnabled, Is.True, "Required plugins ignore the disabledBuiltins list.");
+
+        // Clear the manual entry so the assertion only observes what the command wrote.
+        ctx.SetBuiltinEnabled("obf.clock", true);
+        int exit = PluginCommand.Toggle(ctx, "obf.clock", enable: false);
+        Assert.That(exit, Is.EqualTo(1), "ob plugin disable obf.clock must fail.");
+        Assert.That(ctx.GetDisabledBuiltins(), Does.Not.Contain("obf.clock"));
+
+        // BuildIni keeps a required plugin enabled even if an item was reported disabled.
+        var manifest = afterManualDisable.Manifest;
+        var forcedDisabled = new PluginItem(manifest, IsBuiltin: true, IsEnabled: false, IsCompatible: true, null, "test");
+        var ini = PluginGenerator.BuildIni(new[] { forcedDisabled }, new[] { forcedDisabled }, existingIni: null);
+        Assert.That(ini, Does.Contain("[Plugin:obf.clock]"));
+        Assert.That(ini, Does.Contain("Enabled=true"));
+    }
+
+    [Test]
+    public void DependencyPrecheck_IsGeneratedForOrdinaryDependencies()
+    {
+        var dep = new PluginManifest { Id = "obf.dep", EntryType = "Fake.Dep", Engine = EEngineKind.Any };
+        var dependent = new PluginManifest
+        {
+            Id = "obf.dependent",
+            EntryType = "Fake.Dependent",
+            Engine = EEngineKind.Any,
+            Dependencies = new[] { "obf.dep" }
+        };
+        var items = new[]
+        {
+            new PluginItem(dep, true, true, true, null, "test"),
+            new PluginItem(dependent, true, true, true, null, "test")
+        };
+
+        string registry = PluginGenerator.BuildRegistry(items, items);
+        Assert.That(registry, Does.Contain("var missing = new List<string>();"));
+        Assert.That(registry,
+            Does.Contain("if (runtime.IsEnabled(\"obf.dependent\") && !runtime.IsEnabled(\"obf.dep\"))"));
+        Assert.That(registry, Does.Contain("missing.Add(\"obf.dependent -> obf.dep\");"));
+    }
+
+    private PluginContext CreateProject(EEngineKind engine)
+    {
+        if (engine == EEngineKind.Unity)
+            Directory.CreateDirectory(Path.Combine(_root, "ProjectSettings"));
+        if (engine == EEngineKind.Godot)
+            File.WriteAllText(Path.Combine(_root, "project.godot"), string.Empty);
+        if (engine == EEngineKind.UnrealSharp)
+            File.WriteAllText(Path.Combine(_root, "Game.uproject"), "{}");
+
+        if (engine == EEngineKind.Unity)
+            File.WriteAllText(Path.Combine(_root, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 2022.3.0f1");
+
+        string rootJson = JsonSerializer.Serialize(Path.GetFullPath(_root));
+        File.WriteAllText(Path.Combine(_root, SetupJsonDocument.DefaultFileName), $$"""
+            {
+              "root": {{rootJson}},
+              "modules": {
+                "plugins": {
+                  "disabledBuiltins": []
+                }
+              }
+            }
+            """);
+
+        return PluginContext.Resolve(explicitProject: _root);
+    }
+}

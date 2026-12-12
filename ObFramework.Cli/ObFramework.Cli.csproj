@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Framework\ObFramework.csproj" />
+    <ProjectReference Include="..\Plugins\Core\ObFramework.Plugins.Core.csproj" />
     <ProjectReference Include="..\ObFramework.Generator\ObFramework.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="..\ObFramework.Generator.Unity\ObFramework.Generator.Unity.csproj"
                       ReferenceOutputAssembly="false"
@@ -37,7 +38,7 @@
 		<EmbeddedResource Include="..\ObFramework.Adapter.Unity\EditorDeploy\**\*"
 						  LogicalName="ObFramework.Cli.UnityEditorDeploy/%(RecursiveDir)%(Filename)%(Extension)"
 						  WithCulture="false" />
-        <EmbeddedResource Include="..\Framework\Integrated\*\manifest.json"
+        <EmbeddedResource Include="..\Plugins\**\manifest.json" WithCulture="false"
                           LogicalName="ObFramework.Cli.BuiltinManifests.%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
   <Target Name="EmbedObfUnityGeneratorAnalyzer" BeforeTargets="AssignTargetPaths">

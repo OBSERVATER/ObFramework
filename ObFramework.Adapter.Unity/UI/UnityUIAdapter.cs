@@ -21,12 +21,14 @@ namespace ObFramework.Adapter.Unity.UI
     /// </summary>
     public sealed class UnityUIAdapter : IUIAdapter
     {
-        private readonly ResourcePlugin _assets;
+        private readonly ResourcePlugin? _assets;
         private readonly Dictionary<IUIWindow, IHandle> _handles = new Dictionary<IUIWindow, IHandle>(ReferenceComparer.Instance);
 
-        public UnityUIAdapter(ResourcePlugin assets, UIViewRegistry registry)
+        public UnityUIAdapter(ResourcePlugin? assets, UIViewRegistry registry)
         {
-            _assets = assets ?? throw new ArgumentNullException(nameof(assets));
+            // Unity resource loading is supplied by the project (for example the Addressables
+            // integration), so the plugin can start without one and fail on first view creation.
+            _assets = assets;
             Registry = registry ?? throw new ArgumentNullException(nameof(registry));
         }
 
@@ -73,7 +75,10 @@ namespace ObFramework.Adapter.Unity.UI
             GameObject? clone = null;
             try
             {
-                handle = await _assets.LoadAssetAsync<GameObject>(registration.ResourceKey, ct);
+                handle = await (_assets ?? throw new InvalidOperationException(
+                        "Unity UI needs a resource plugin ('obf.resource') backed by the project's asset adapter. " +
+                        "Install the Addressables integration or supply ResourcePlugin.Create(...) in the plugin list."))
+                    .LoadAssetAsync<GameObject>(registration.ResourceKey, ct);
                 ct.ThrowIfCancellationRequested();
 
                 var prefab = handle.Get<GameObject>()

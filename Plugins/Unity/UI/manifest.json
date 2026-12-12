@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.ui",
+  "name": "Unity UI",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Unity",
+  "entryType": "ObFramework.Plugins.Unity.UI.UnityUIPlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 50,
+  "required": false,
+  "defaultConfigs": {}
+}

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using ObFramework.Adapter.Godot.Diagnostics;
 using ObFramework.Adapter.Godot.ViewBinding;
 using ObFramework.Core;
 using ObFramework.Integrated.Clock;
@@ -51,6 +52,8 @@ namespace ObFramework.Adapter.Godot.Core
                     return;
                 }
                 Application = application;
+                application.AddPlatformService<IPlatformLogSink>(GodotDiagnostics.CreateLogSink());
+                application.AddPlatformService<IPlatformPaths>(GodotDiagnostics.CreatePlatformPaths());
                 await application.StartAsync(this);
             }
             catch (OperationCanceledException) when (_stopTask != null) { }
@@ -84,7 +87,7 @@ namespace ObFramework.Adapter.Godot.Core
             PrepareRuntime(architecture);
         }
 
-        void IFrameLoopDriver.Bind(ClockPlugin clock) => _frameLoop!.Bind(clock);
+        void IFrameLoopDriver.Bind(IFrameClock clock) => _frameLoop!.Bind(clock);
         void IFrameLoopDriver.Unbind() => _frameLoop?.Unbind();
 
         async Task IApplicationFrameLoopDriver.ReleaseAsync()

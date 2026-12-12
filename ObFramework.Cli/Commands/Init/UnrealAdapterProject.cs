@@ -19,6 +19,8 @@ internal static class UnrealAdapterProject
         var package = project.Root.Elements("ItemGroup").Elements("PackageReference")
             .Single(reference => (string?)reference.Attribute("Include") == PackageId);
         package.SetAttributeValue("Version", $"[{version}]");
+        EnsurePackage(project.Root, "ObFramework.Plugins.Core", version);
+        EnsurePackage(project.Root, "ObFramework.Plugins.UnrealSharp", version);
 
         var settings = project.Root.Elements("PropertyGroup").Single(group => (string?)group.Attribute("Label") == OwnerLabel);
         if (context.Source is { } source)
@@ -38,6 +40,22 @@ internal static class UnrealAdapterProject
                 new XElement(ns + "ProjectReference", new XAttribute("Include", relativePath)), new XText("\n  ")), new XText("\n"));
             ManagedTestScaffold.WriteText(gameProject, game.ToString(SaveOptions.DisableFormatting), overwrite: true);
         }
+    }
+
+    /// <summary>Adds an official plugin package reference when the adapter project does not have one.</summary>
+    private static void EnsurePackage(XElement project, string packageId, string version)
+    {
+        var existing = project.Elements("ItemGroup").Elements("PackageReference")
+            .FirstOrDefault(reference => string.Equals((string?)reference.Attribute("Include"), packageId, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            existing.SetAttributeValue("Version", $"[{version}]");
+            return;
+        }
+
+        project.Add(new XText("\n  "), new XElement("ItemGroup", new XText("\n    "),
+            new XElement("PackageReference", new XAttribute("Include", packageId), new XAttribute("Version", $"[{version}]")),
+            new XText("\n  ")));
     }
 
     private static XDocument LoadTemplate()

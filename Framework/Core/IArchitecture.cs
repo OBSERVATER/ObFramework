@@ -20,7 +20,7 @@ namespace ObFramework.Core
         T GetSystem<T>() where T : class, ISystem;
         T GetModel<T>() where T : class, IModel;
         T GetLocalService<T>(ICanRegisterService self) where T : class, IService;
-        T GetPlugin<T>() where T : class, IPlugin;
+        T GetPlugin<T>() where T : class;
         
         TResult SendQuery<TQuery, TResult>() where TQuery : class, IQuery<TResult>, new();
         TResult SendQuery<TResult>(IQuery<TResult> query);

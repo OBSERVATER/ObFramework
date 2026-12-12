@@ -1,5 +1,5 @@
-﻿using Serilog.Core;
-using Serilog.Events;
+using System;
+using ObFramework.Core;
 using UnrealSharp.Log;
 
 namespace ObFramework.Adapter.UnrealSharp.Diagnostics
@@ -8,22 +8,22 @@ namespace ObFramework.Adapter.UnrealSharp.Diagnostics
     public static partial class ObFLog
     {
     }
-    public sealed class UnrealLogSink : ILogEventSink
+
+    /// <summary>UnrealSharp implementation of the engine-neutral platform log port.</summary>
+    public sealed class UnrealLogSink : IPlatformLogSink
     {
-        public void Emit(LogEvent logEvent)
+        public void Write(EPlatformLogLevel level, string message, Exception? exception)
         {
-            var message = logEvent.RenderMessage();
+            if (exception != null)
+                message = message + "\n" + exception;
 
-            if (logEvent.Exception != null)
-                message += "\n" + logEvent.Exception;
-
-            switch (logEvent.Level)
+            switch (level)
             {
-                case LogEventLevel.Warning:
+                case EPlatformLogLevel.Warning:
                     ObFLog.LogWarning(message);
                     break;
-                case LogEventLevel.Error:
-                case LogEventLevel.Fatal:
+                case EPlatformLogLevel.Error:
+                case EPlatformLogLevel.Fatal:
                     ObFLog.LogError(message);
                     break;
                 default:

@@ -1,20 +1,24 @@
-﻿using Godot;
-using Serilog.Core;
-using Serilog.Events;
+using System;
+using Godot;
+using ObFramework.Core;
 
 namespace ObFramework.Adapter.Godot.Diagnostics
 {
-    public sealed class GodotLogSink : ILogEventSink
+    /// <summary>Godot implementation of the engine-neutral platform log port.</summary>
+    public sealed class GodotLogSink : IPlatformLogSink
     {
-        public void Emit(LogEvent logEvent)
+        public void Write(EPlatformLogLevel level, string message, Exception? exception)
         {
-            string message = logEvent.RenderMessage();
-            switch (logEvent.Level)
+            if (exception != null)
+                message = message + "\n" + exception;
+
+            switch (level)
             {
-                case >= LogEventLevel.Error:
+                case EPlatformLogLevel.Error:
+                case EPlatformLogLevel.Fatal:
                     GD.PushError(message);
                     break;
-                case >= LogEventLevel.Warning:
+                case EPlatformLogLevel.Warning:
                     GD.PushWarning(message);
                     break;
                 default:

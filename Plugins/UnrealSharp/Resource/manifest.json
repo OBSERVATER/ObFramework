@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.resource",
+  "name": "UnrealSharp Resource",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "UnrealSharp",
+  "entryType": "ObFramework.Plugins.UnrealSharp.Resource.UnrealResourcePlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 25,
+  "required": false,
+  "defaultConfigs": {}
+}

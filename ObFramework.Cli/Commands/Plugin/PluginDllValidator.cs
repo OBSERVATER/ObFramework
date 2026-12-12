@@ -1,4 +1,4 @@
-﻿using System.Reflection.Metadata;
+using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using ObFramework.Core.Plugins.Ini;
 
@@ -28,16 +28,26 @@ public static class PluginDllValidator
         if (!dllPath.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             throw new FormatException($"DLL payload for plugin '{pluginId}' must have a .dll extension: '{dllPath}'.");
 
-        using var stream = File.OpenRead(dllPath);
-        using var peReader = new PEReader(stream);
-
-        if (!peReader.HasMetadata)
-            throw new FormatException($"File '{dllPath}' declared by '{pluginId}' is not a valid managed .NET assembly.");
-
-        var reader = peReader.GetMetadataReader();
-        if (!ContainsType(reader, expectedEntryType.Trim()))
+        try
         {
-            throw new FormatException($"EntryType '{expectedEntryType}' declared by '{pluginId}' was not found in '{Path.GetFileName(dllPath)}'.");
+            using var stream = File.OpenRead(dllPath);
+            using var peReader = new PEReader(stream);
+
+            if (!peReader.HasMetadata)
+                throw new FormatException($"File '{dllPath}' declared by plugin '{pluginId}' is not a valid managed .NET assembly.");
+
+            var reader = peReader.GetMetadataReader();
+            if (!ContainsType(reader, expectedEntryType.Trim()))
+            {
+                throw new FormatException($"EntryType '{expectedEntryType}' declared by plugin '{pluginId}' was not found in '{Path.GetFileName(dllPath)}'.");
+            }
+        }
+        catch (BadImageFormatException error)
+        {
+            // A native or truncated file must fail the plugin pipeline with the plugin id and path,
+            // not escape as a raw reflection exception.
+            throw new FormatException(
+                $"File '{dllPath}' declared by plugin '{pluginId}' is not a valid managed .NET assembly.", error);
         }
     }
 

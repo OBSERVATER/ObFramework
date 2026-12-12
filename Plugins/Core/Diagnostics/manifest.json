@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.diagnostics",
+  "name": "Diagnostics",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Any",
+  "entryType": "ObFramework.Integrated.Diagnostics.DiagnosticsPlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 10,
+  "required": false,
+  "defaultConfigs": {
+    "MaxFileSizeMB": "10",
+    "MaxFileCount": "10",
+    "OutputDirPath": "Logs",
+    "MinLevel": "Debug"
+  }
+}

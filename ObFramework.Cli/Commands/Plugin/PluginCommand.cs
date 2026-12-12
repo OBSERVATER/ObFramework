@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using ObFramework.Core;
 using ObFramework.Core.Plugins.Ini;
 using Spectre.Console;
@@ -38,8 +38,8 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
         return settings.Action.ToLowerInvariant() switch
         {
             "list" => RunList(ctx, settings.All),
-            "enable" => RunToggle(ctx, settings.Target, enable: true),
-            "disable" => RunToggle(ctx, settings.Target, enable: false),
+            "enable" => Toggle(ctx, settings.Target, enable: true),
+            "disable" => Toggle(ctx, settings.Target, enable: false),
             "sync" => RunSync(ctx),
             "add" => RunAdd(ctx, settings.Target, settings.Disabled),
             "remove" => RunRemove(ctx, settings.Target),
@@ -82,7 +82,8 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
         return 0;
     }
 
-    private static int RunToggle(PluginContext ctx, string? pluginId, bool enable)
+    // Internal so tests can assert the Required/manifest guards without a Spectre command host.
+    internal static int Toggle(PluginContext ctx, string? pluginId, bool enable)
     {
         if (string.IsNullOrWhiteSpace(pluginId))
             return Fail($"Plugin id is required for '{(enable ? "enable" : "disable")}'.");
@@ -99,6 +100,9 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
 
         if (!enable)
         {
+            if (target.Manifest.Required)
+                return Fail($"Cannot disable '{target.Manifest.Id}': it is a required core plugin.");
+
             var dependents = PluginGraph.FindEnabledDependents(items, target.Manifest.Id);
             if (dependents.Count > 0)
                 return Fail($"Cannot disable '{target.Manifest.Id}': required by [{string.Join(", ", dependents)}].");

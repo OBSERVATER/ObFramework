@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text.Json;
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Plugin;
@@ -46,7 +46,6 @@ public sealed class PluginDllEndToEndTests
 
             public sealed class SampleDllPlugin : IPlugin
             {
-                public void Register(PluginRegistration registration) { }
                 public Task InitAsync(IPluginContext plugins, CancellationToken ct) => Task.CompletedTask;
                 public Task StopAsync(IPluginContext plugins) => Task.CompletedTask;
             }
@@ -89,7 +88,7 @@ public sealed class PluginDllEndToEndTests
         File.WriteAllBytes(Path.Combine(dir, "Broken.dll"), [0x01, 0x02, 0x03, 0x04]);
         validManifest.EntryType = "FakeExternal.SampleDllPlugin";
         validManifest.Assembly = "Broken.dll";
-        Assert.That(() => PluginDllValidator.ValidateInDirectory(dir, validManifest), Throws.TypeOf<BadImageFormatException>());
+        Assert.That(() => PluginDllValidator.ValidateInDirectory(dir, validManifest), Throws.TypeOf<FormatException>());
     }
 
     [Test]

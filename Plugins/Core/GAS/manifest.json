@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.gas",
+  "name": "Gameplay Ability System",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Any",
+  "entryType": "ObFramework.Integrated.GAS.GASPlugin",
+  "assembly": "",
+  "dependencies": [
+    "obf.clock"
+  ],
+  "loadOrder": 40,
+  "required": false,
+  "defaultConfigs": {}
+}

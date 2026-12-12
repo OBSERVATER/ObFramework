@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "obf.random",
+  "name": "Random",
+  "version": "1.0.0",
+  "payloadType": "SourceCode",
+  "engine": "Any",
+  "entryType": "ObFramework.Integrated.Random.RandomPlugin",
+  "assembly": "",
+  "dependencies": [],
+  "loadOrder": 20,
+  "required": false,
+  "defaultConfigs": {}
+}

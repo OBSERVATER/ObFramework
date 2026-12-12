@@ -31,6 +31,10 @@ artifacts/
 # Local task scratch area (tickets/spec copies for the UI 2.0 work stream)
 .scratch/
 
+# Local artifact-path build output and verification copy
+.obf-build/
+.verify/
+
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 

@@ -30,6 +30,7 @@
     <ProjectReference Include="..\ObFramework.Generator.Unity\ObFramework.Generator.Unity.csproj" />
     <ProjectReference Include="..\ObFramework.Editor.Core\ObFramework.Editor.Core.csproj" />
     <ProjectReference Include="..\Framework\ObFramework.csproj" />
+    <ProjectReference Include="..\Plugins\Core\ObFramework.Plugins.Core.csproj" />
     <ProjectReference Include="..\ObFramework.Cli\ObFramework.Cli.csproj" />
     <ProjectReference Include="..\ObFramework.Generator\ObFramework.Generator.csproj"
                       OutputItemType="Analyzer"
