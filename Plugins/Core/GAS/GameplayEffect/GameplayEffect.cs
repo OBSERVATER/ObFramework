@@ -1,8 +1,8 @@
 ﻿using System;
-using ObFramework.Integrated.GAS.GameplayEffect.Components;
-using Tag = ObFramework.Integrated.GAS.GameplayTag.GameplayTag;
+using ObFramework.Plugins.Core.GAS.GameplayEffect.Components;
+using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
 
-namespace ObFramework.Integrated.GAS.GameplayEffect
+namespace ObFramework.Plugins.Core.GAS.GameplayEffect
 {
     /// <summary>
     /// 效果抽象类

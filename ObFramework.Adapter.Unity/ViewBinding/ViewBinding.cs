@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using ObFramework.Core;
+using ObFramework.Core.Frame;
 using ObFramework.Extension.Integrated;
-using ObFramework.Integrated.Clock;
 using UnityEngine;
 
 namespace ObFramework.Adapter.Unity.ViewBinding

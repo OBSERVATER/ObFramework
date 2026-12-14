@@ -4,9 +4,9 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Adapter.Unity.ViewBinding;
-using ObFramework.Integrated.Resource;
-using ObFramework.Integrated.Resource.Handle;
 using ObFramework.Integrated.UI;
+using ObFramework.Plugins.Core.Shared.Resource;
+using ObFramework.Plugins.Core.Shared.Resource.Handle;
 using UnityEngine;
 using Object = UnityEngine.Object;
 

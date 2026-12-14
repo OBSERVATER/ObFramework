@@ -5,7 +5,8 @@ using Godot;
 using ObFramework.Adapter.Godot.Diagnostics;
 using ObFramework.Adapter.Godot.ViewBinding;
 using ObFramework.Core;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Plugins;
+using ObFramework.Core.Plugins.Platform;
 
 namespace ObFramework.Adapter.Godot.Core
 {

@@ -1,6 +1,6 @@
-﻿using Effect = ObFramework.Integrated.GAS.GameplayEffect.GameplayEffect;
+﻿using Effect = ObFramework.Plugins.Core.GAS.GameplayEffect.GameplayEffect;
 
-namespace ObFramework.Integrated.GAS.GameplayAbility
+namespace ObFramework.Plugins.Core.GAS.GameplayAbility
 {
     internal sealed class ApplyEffectBehavior : AAbilityBehaviour
     {

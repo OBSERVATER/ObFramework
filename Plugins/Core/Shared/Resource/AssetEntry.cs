@@ -1,6 +1,6 @@
 ﻿using System.Threading.Tasks;
 
-namespace ObFramework.Integrated.Resource
+namespace ObFramework.Plugins.Core.Shared.Resource
 {
     public class AssetEntry
     {

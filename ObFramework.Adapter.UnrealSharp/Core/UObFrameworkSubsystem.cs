@@ -1,6 +1,7 @@
 using ObFramework.Adapter.UnrealSharp.Diagnostics;
 using ObFramework.Core;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Plugins;
+using ObFramework.Core.Plugins.Platform;
 using UnrealSharp.Attributes;
 using UnrealSharp.Engine;
 using UnrealSharp.UnrealSharpCore;

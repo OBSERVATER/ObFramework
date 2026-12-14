@@ -2,6 +2,7 @@
 using ObFramework.Cli.Commands.Config.Modules;
 using ObFramework.Cli.Commands.Init;
 using ObFramework.Core;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Test.Cli;
 

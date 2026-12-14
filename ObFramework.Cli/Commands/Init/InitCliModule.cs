@@ -1,5 +1,5 @@
 using ObFramework.Cli.Core;
-using ObFramework.Core;
+using ObFramework.Utility.Enums;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Cli.Commands.Init

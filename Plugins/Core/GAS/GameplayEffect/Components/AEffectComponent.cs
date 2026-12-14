@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Integrated.GAS.GameplayEffect.Components
+﻿namespace ObFramework.Plugins.Core.GAS.GameplayEffect.Components
 {
     public abstract class AEffectComponent
     {

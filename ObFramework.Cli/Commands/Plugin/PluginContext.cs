@@ -1,5 +1,6 @@
 ﻿using ObFramework.Cli.Commands.Config;
 using ObFramework.Core;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Cli.Commands.Plugin;
 

@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
-using ObFramework.Integrated.Resource;
+using ObFramework.Plugins.Core.Shared.Resource;
 using FileAccess = Godot.FileAccess;
 
 namespace ObFramework.Adapter.Godot.Resource

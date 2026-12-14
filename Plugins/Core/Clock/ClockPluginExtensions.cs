@@ -1,7 +1,6 @@
 using System;
-using ObFramework.Integrated.Clock;
 
-namespace ObFramework.Extension.Integrated
+namespace ObFramework.Plugins.Core.Clock
 {
     /// <summary>Convenience helpers that require the concrete Clock plugin type.</summary>
     public static class ClockPluginExtensions

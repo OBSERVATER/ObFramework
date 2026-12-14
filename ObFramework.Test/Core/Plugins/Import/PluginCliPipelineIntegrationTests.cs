@@ -3,6 +3,7 @@ using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Plugin;
 using ObFramework.Core;
 using ObFramework.Core.Plugins.Ini;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Test.Core.Plugins.Import;
 

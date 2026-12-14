@@ -1,7 +1,7 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
 
-namespace ObFramework.Integrated.Resource
+namespace ObFramework.Plugins.Core.Shared.Resource
 {
     public interface IAssetAdapter<TNativeHandle>
     {

@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using ObFramework.Core;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Frame;
+using ObFramework.Core.Plugins;
 
-namespace ObFramework.Integrated.Clock
+namespace ObFramework.Plugins.Core.Clock
 {
     /// <summary>
     /// Engine-neutral frame clock plugin. It owns tick accumulation and the frame dispatcher; engine

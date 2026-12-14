@@ -1,6 +1,6 @@
 using System;
 
-namespace ObFramework.Integrated.GAS.Config
+namespace ObFramework.Plugins.Core.GAS.Config
 {
     public enum GASConfigTable
     {

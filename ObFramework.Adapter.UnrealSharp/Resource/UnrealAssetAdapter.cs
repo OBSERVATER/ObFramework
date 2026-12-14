@@ -1,4 +1,4 @@
-﻿using ObFramework.Integrated.Resource;
+﻿using ObFramework.Plugins.Core.Shared.Resource;
 using UnrealSharp;
 using UnrealSharp.CoreUObject;
 

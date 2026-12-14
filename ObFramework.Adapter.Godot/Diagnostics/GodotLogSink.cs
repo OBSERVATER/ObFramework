@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using ObFramework.Core;
+using ObFramework.Core.Plugins.Platform;
 
 namespace ObFramework.Adapter.Godot.Diagnostics
 {

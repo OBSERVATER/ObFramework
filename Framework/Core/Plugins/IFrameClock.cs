@@ -1,6 +1,6 @@
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Frame;
 
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins
 {
     /// <summary>
     /// Minimal frame clock contract consumed by <see cref="PluginApplication"/> and by engine frame

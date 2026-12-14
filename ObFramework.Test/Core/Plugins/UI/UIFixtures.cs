@@ -1,6 +1,7 @@
 using ObFramework.Core;
-using ObFramework.Integrated.Resource.Handle;
 using ObFramework.Integrated.UI;
+using ObFramework.Plugins.Core.Shared.Resource;
+using ObFramework.Plugins.Core.Shared.Resource.Handle;
 using ObFramework.Test.Core.Plugins;
 
 namespace ObFramework.Test.Core.UI;
@@ -112,7 +113,7 @@ public sealed class TestUIAdapter : IUIAdapter, IDisposable
     public int FailCreateTimes;
     public int FailOpenTimes;
     public EUILevel Level = EUILevel.Common;
-    public ObFramework.Integrated.Resource.ResourcePlugin? Assets;
+    public ResourcePlugin? Assets;
 
     /// <summary>
     /// Test hook for a broken adapter/binding pairing: returns a different View than the requested
@@ -123,7 +124,7 @@ public sealed class TestUIAdapter : IUIAdapter, IDisposable
     public TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource<bool> Complete = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public TestUIAdapter(ObFramework.Integrated.Resource.ResourcePlugin? assets = null) => Assets = assets;
+    public TestUIAdapter(ResourcePlugin? assets = null) => Assets = assets;
 
     public TestUIAdapter Map<TView>(Func<IUIWindow, TView> factory) where TView : AUIView
     {

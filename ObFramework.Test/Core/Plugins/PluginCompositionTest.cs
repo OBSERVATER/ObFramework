@@ -1,9 +1,11 @@
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Integrated.Config;
 using ObFramework.Integrated.Diagnostics;
-using ObFramework.Integrated.Resource;
 using ObFramework.Integrated.Save;
 using ObFramework.Integrated.UI;
+using ObFramework.Plugins.Core.Save;
+using ObFramework.Plugins.Core.Shared.Resource;
 using ObFramework.Test.Core.UI;
 using Serilog.Events;
 using ResourceTests = ObFramework.Test.Core.Plugins.ResourceConfigPluginTest;

@@ -4,7 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using ObFramework.Core;
+using ObFramework.Core.Plugins;
+using ObFramework.Core.Plugins.Platform;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
@@ -26,25 +27,7 @@ namespace ObFramework.Integrated.Diagnostics
         private string? _outputDirectoryPath;
         private long _fileSizeLimitBytes = 10L * 1024 * 1024;
         private int _retainedFileCountLimit = 10;
-
-        /// <summary>Manifest entry point. Parameters come from plugins.ini through <see cref="Configure"/>.</summary>
-        public DiagnosticsPlugin()
-        {
-        }
-
-        public DiagnosticsPlugin(string outputDirectory, LogEventLevel lvl, ILogEventSink? extraSink = null)
-        {
-            _outputDirectory = outputDirectory ?? throw new ArgumentNullException(nameof(outputDirectory));
-            _level = lvl;
-            _extraSink = extraSink;
-        }
-
-        public DiagnosticsPlugin(ILogger logger, LogEventLevel lvl)
-        {
-            _externalLogger = logger ?? throw new ArgumentNullException(nameof(logger));
-            _level = lvl;
-        }
-
+        
         public ILogger GetLogger(string source) => _manager.GetLogger(source);
 
         /// <summary>
@@ -56,24 +39,24 @@ namespace ObFramework.Integrated.Diagnostics
             if (content == null)
                 throw new ArgumentNullException(nameof(content));
 
-            if (TryGet(content, "MaxFileSizeMB", out var sizeText))
+            if (TryGet(content, "MaxFileSizeMB", out string sizeText))
             {
-                if (!int.TryParse(sizeText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sizeMb) || sizeMb <= 0)
+                if (!int.TryParse(sizeText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sizeMb) || sizeMb <= 0)
                     throw new FormatException($"Invalid MaxFileSizeMB '{sizeText}' for plugin 'obf.diagnostics'.");
                 _fileSizeLimitBytes = sizeMb * 1024L * 1024L;
             }
 
-            if (TryGet(content, "MaxFileCount", out var countText))
+            if (TryGet(content, "MaxFileCount", out string countText))
             {
-                if (!int.TryParse(countText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) || count <= 0)
+                if (!int.TryParse(countText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count) || count <= 0)
                     throw new FormatException($"Invalid MaxFileCount '{countText}' for plugin 'obf.diagnostics'.");
                 _retainedFileCountLimit = count;
             }
 
-            if (TryGet(content, "OutputDirPath", out var pathText))
+            if (TryGet(content, "OutputDirPath", out string pathText))
                 _outputDirectoryPath = pathText;
 
-            if (TryGet(content, "MinLevel", out var levelText))
+            if (TryGet(content, "MinLevel", out string levelText))
             {
                 if (!Enum.TryParse<LogEventLevel>(levelText, ignoreCase: true, out var level))
                     throw new FormatException($"Invalid MinLevel '{levelText}' for plugin 'obf.diagnostics'.");

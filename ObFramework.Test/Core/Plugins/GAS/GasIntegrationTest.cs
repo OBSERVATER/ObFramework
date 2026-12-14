@@ -1,16 +1,15 @@
 ﻿using System.Text;
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Extension.Integrated;
-using ObFramework.Integrated.Clock;
 using ObFramework.Integrated.Config;
-using ObFramework.Integrated.Resource;
-
-using ObFramework.Integrated.GAS;
-using ObFramework.Integrated.GAS.Config;
-using ObFramework.Integrated.GAS.Attributes.Core;
-using ObFramework.Integrated.GAS.GameplayCue;
-
-using Tag = ObFramework.Integrated.GAS.GameplayTag.GameplayTag;
+using ObFramework.Plugins.Core.Clock;
+using ObFramework.Plugins.Core.GAS;
+using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.Config;
+using ObFramework.Plugins.Core.GAS.GameplayCue;
+using ObFramework.Plugins.Core.Shared.Resource;
+using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
 
 namespace ObFramework.Test.Core.Plugins.GAS;
 

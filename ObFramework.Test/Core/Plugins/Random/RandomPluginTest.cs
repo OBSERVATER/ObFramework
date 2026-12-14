@@ -1,4 +1,5 @@
 using ObFramework.Integrated.Random;
+using ObFramework.Plugins.Core.Random;
 
 namespace ObFramework.Test.Integrated.Random;
 

@@ -1,5 +1,5 @@
 using ObFramework.Adapter.UnrealSharp.Resource;
-using ObFramework.Integrated.Resource;
+using ObFramework.Plugins.Core.Shared.Resource;
 
 namespace ObFramework.Plugins.UnrealSharp.Resource
 {

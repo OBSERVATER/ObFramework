@@ -1,8 +1,8 @@
 using ObFramework.Integrated.UI.Controls;
 using ObFramework.Adapter.UnrealSharp.Diagnostics;
 using ObFramework.Core;
+using ObFramework.Core.Frame;
 using ObFramework.Extension.Integrated;
-using ObFramework.Integrated.Clock;
 using ObFramework.Integrated.UI;
 using ObFramework.Integrated.ViewBinding;
 using UnrealSharp;

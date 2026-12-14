@@ -1,7 +1,7 @@
 ﻿using System;
-using Tag = ObFramework.Integrated.GAS.GameplayTag.GameplayTag;
+using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
 
-namespace ObFramework.Integrated.GAS.GameplayEffect.Components
+namespace ObFramework.Plugins.Core.GAS.GameplayEffect.Components
 {
     /// <summary>
     /// 阻止具有指定 EffectTag 的效果

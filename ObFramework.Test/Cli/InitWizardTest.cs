@@ -1,6 +1,7 @@
 using ObFramework.Cli.Commands.Init;
 using ObFramework.Cli.Unity;
 using ObFramework.Core;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Test.Cli;
 

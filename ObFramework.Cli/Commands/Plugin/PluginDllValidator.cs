@@ -1,6 +1,7 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using ObFramework.Core.Plugins.Ini;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Cli.Commands.Plugin;
 

@@ -1,4 +1,6 @@
-﻿using ObFramework.Integrated.Clock;
+﻿using ObFramework.Core.Frame;
+using ObFramework.Plugins.Core.Clock;
+
 namespace ObFramework.Test.Core.FrameLoop;
 [TestFixture]
 public class ClockPluginTest

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins
 {
     /// <summary>
     /// Runs plugins strictly in the order the caller supplied. The CLI plugin graph sorts

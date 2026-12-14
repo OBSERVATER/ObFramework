@@ -3,7 +3,10 @@ using System.Text.Json;
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Plugin;
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Core.Plugins.Ini;
+using ObFramework.Plugins.Core.Clock;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Test.Core.Plugins.Import;
 
@@ -56,7 +59,7 @@ public sealed class BuiltinPluginManifestTests
     [Test]
     public void EngineNeutralEntryTypes_HavePublicParameterlessConstructors()
     {
-        var pluginAssembly = typeof(ObFramework.Integrated.Clock.ClockPlugin).Assembly;
+        var pluginAssembly = typeof(ClockPlugin).Assembly;
 
         foreach (var manifest in PluginCatalog.LoadBuiltinManifests().Where(m => m.Engine == EEngineKind.Any))
         {

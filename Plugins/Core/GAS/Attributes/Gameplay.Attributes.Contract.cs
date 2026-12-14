@@ -1,6 +1,6 @@
 using System;
 
-namespace ObFramework.Integrated.GAS.Attributes
+namespace ObFramework.Plugins.Core.GAS.Attributes
 {
     /// <summary>
     ///  Op codes.

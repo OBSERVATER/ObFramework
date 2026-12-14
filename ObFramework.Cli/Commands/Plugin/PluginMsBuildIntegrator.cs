@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using System.Xml.Linq;
 using ObFramework.Core;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Cli.Commands.Plugin;
 

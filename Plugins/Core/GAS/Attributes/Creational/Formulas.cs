@@ -1,4 +1,4 @@
-namespace ObFramework.Integrated.GAS.Attributes.Creational
+namespace ObFramework.Plugins.Core.GAS.Attributes.Creational
 {
     public static partial class Formulas
     {

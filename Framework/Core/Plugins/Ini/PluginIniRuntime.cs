@@ -42,7 +42,7 @@ namespace ObFramework.Core.Plugins.Ini
                 if (!section.Name.StartsWith(PluginSectionPrefix, StringComparison.OrdinalIgnoreCase))
                     throw new FormatException($"Unknown section '[{section.Name}]' in plugins.ini.");
 
-                string pluginId = section.Name.Substring(PluginSectionPrefix.Length).Trim();
+                string pluginId = section.Name[PluginSectionPrefix.Length..].Trim();
                 if (pluginId.Length == 0)
                     throw new FormatException($"Empty plugin id in section '[{section.Name}]'.");
 

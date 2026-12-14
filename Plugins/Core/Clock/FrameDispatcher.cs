@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
+using ObFramework.Core.Frame;
 
-namespace ObFramework.Integrated.Clock
+namespace ObFramework.Plugins.Core.Clock
 {
     public class FrameDispatcher
     {

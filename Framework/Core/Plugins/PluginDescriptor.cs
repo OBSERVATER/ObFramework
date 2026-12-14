@@ -1,4 +1,4 @@
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins
 {
     internal sealed class PluginDescriptor
     {

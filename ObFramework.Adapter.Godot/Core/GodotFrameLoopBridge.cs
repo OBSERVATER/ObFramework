@@ -2,6 +2,7 @@ using System;
 using Godot;
 using ObFramework.Adapter.Godot.ViewBinding;
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 
 namespace ObFramework.Adapter.Godot.Core
 {

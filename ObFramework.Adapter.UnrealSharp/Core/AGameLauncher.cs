@@ -1,5 +1,6 @@
 using ObFramework.Adapter.UnrealSharp.Diagnostics;
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using UnrealSharp.Attributes;
 using UnrealSharp.Engine;
 

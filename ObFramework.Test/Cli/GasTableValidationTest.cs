@@ -1,8 +1,8 @@
 using Newtonsoft.Json.Linq;
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Table;
-using ObFramework.Integrated.GAS.Config;
-using ObFramework.Integrated.GAS.GameplayEffect.Components;
+using ObFramework.Plugins.Core.GAS.Config;
+using ObFramework.Plugins.Core.GAS.GameplayEffect.Components;
 
 namespace ObFramework.Test.Cli;
 

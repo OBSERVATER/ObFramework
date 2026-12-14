@@ -3,16 +3,15 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using ObFramework.Integrated.GAS.Attributes.Core;
-using ObFramework.Integrated.GAS.GameplayAbility;
-using ObFramework.Integrated.GAS.GameplayEffect;
-using ObFramework.Integrated.GAS.GameplayEffect.Components;
+using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.GameplayAbility;
+using ObFramework.Plugins.Core.GAS.GameplayEffect;
+using ObFramework.Plugins.Core.GAS.GameplayEffect.Components;
+using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
+using Effect = ObFramework.Plugins.Core.GAS.GameplayEffect.GameplayEffect;
+using Ability = ObFramework.Plugins.Core.GAS.GameplayAbility.GameplayAbility;
 
-using Tag = ObFramework.Integrated.GAS.GameplayTag.GameplayTag;
-using Effect = ObFramework.Integrated.GAS.GameplayEffect.GameplayEffect;
-using Ability = ObFramework.Integrated.GAS.GameplayAbility.GameplayAbility;
-
-namespace ObFramework.Integrated.GAS.Config
+namespace ObFramework.Plugins.Core.GAS.Config
 {
     public sealed class GASConfigLibrary
     {

@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Integrated.Clock
+﻿namespace ObFramework.Core.Frame
 {
     public interface IFrameTickable { }
 

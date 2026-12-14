@@ -2,7 +2,7 @@
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Commands.Config.Modules;
 using ObFramework.Cli.Unity;
-using ObFramework.Core;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Cli.Commands.Init;
 

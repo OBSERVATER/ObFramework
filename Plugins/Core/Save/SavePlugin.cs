@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
+using ObFramework.Integrated.Save;
 
-namespace ObFramework.Integrated.Save
+namespace ObFramework.Plugins.Core.Save
 {
     public sealed class SavePlugin : IPlugin
     {

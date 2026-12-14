@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using Tag = ObFramework.Integrated.GAS.GameplayTag.GameplayTag;
+using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
 
-namespace ObFramework.Integrated.GAS.GameplayAbility
+namespace ObFramework.Plugins.Core.GAS.GameplayAbility
 {
     public sealed class AbilityManager
     {

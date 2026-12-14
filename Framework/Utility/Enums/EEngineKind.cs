@@ -1,4 +1,4 @@
-namespace ObFramework.Core
+namespace ObFramework.Utility.Enums
 {
     public enum EEngineKind
     {

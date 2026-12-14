@@ -1,6 +1,7 @@
 using ObFramework.Core;
-using ObFramework.Integrated.Resource;
+using ObFramework.Core.Plugins;
 using ObFramework.Integrated.UI;
+using ObFramework.Plugins.Core.Shared.Resource;
 using ObFramework.Test.Core.UI;
 
 namespace ObFramework.Test.Core.Plugins;

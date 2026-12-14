@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins
 {
     public interface IPlugin
     {

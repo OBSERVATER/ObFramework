@@ -1,4 +1,4 @@
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins
 {
     /// <summary>
     /// Engine frame loop driver. The framework owns startup ordering; the engine waits for a live

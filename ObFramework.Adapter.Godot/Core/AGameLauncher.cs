@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Godot;
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 
 namespace ObFramework.Adapter.Godot.Core
 {

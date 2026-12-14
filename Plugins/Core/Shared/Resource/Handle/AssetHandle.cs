@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Integrated.Resource.Handle
+﻿namespace ObFramework.Plugins.Core.Shared.Resource.Handle
 {
     public class AssetHandle : AHandle
     {

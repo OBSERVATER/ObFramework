@@ -2,9 +2,10 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using ObFramework.Core;
+using ObFramework.Core.Plugins;
+using ObFramework.Integrated.Random;
 
-namespace ObFramework.Integrated.Random
+namespace ObFramework.Plugins.Core.Random
 {
     public class RandomPlugin : IPlugin
     {

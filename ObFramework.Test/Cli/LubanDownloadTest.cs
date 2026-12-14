@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using ObFramework.Cli.Commands.Init;
 using ObFramework.Core;
+using ObFramework.Utility.Enums;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Test.Cli;

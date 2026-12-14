@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Core.Plugins.Ini
 {
@@ -23,5 +24,4 @@ namespace ObFramework.Core.Plugins.Ini
         public Dictionary<string, string> DefaultConfigs { get; set; } = new Dictionary<string, string>();
     }
 
-    public enum EPayloadType { SourceCode, DLL }
 }

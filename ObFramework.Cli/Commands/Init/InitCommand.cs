@@ -5,7 +5,7 @@ using ObFramework.Cli.Unity;
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Deployment;
 using ObFramework.Cli.Commands.Update;
-using ObFramework.Core;
+using ObFramework.Utility.Enums;
 using Spectre.Console.Cli;
 
 namespace ObFramework.Cli.Commands.Init

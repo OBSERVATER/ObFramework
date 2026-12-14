@@ -1,12 +1,12 @@
-﻿using ObFramework.Integrated.Resource.Handle;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
-using System.Threading;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using ObFramework.Core.Async;
+using ObFramework.Plugins.Core.Shared.Resource.Handle;
 
-namespace ObFramework.Integrated.Resource
+namespace ObFramework.Plugins.Core.Shared.Resource
 {
     internal interface IAssetManager
     {

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace ObFramework.Integrated.GAS.GameplayEffect
+namespace ObFramework.Plugins.Core.GAS.GameplayEffect
 {
     public sealed class EffectManager
     {

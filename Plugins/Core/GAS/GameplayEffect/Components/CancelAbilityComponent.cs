@@ -1,6 +1,6 @@
-﻿using Tag = ObFramework.Integrated.GAS.GameplayTag.GameplayTag;
+﻿using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
 
-namespace ObFramework.Integrated.GAS.GameplayEffect.Components
+namespace ObFramework.Plugins.Core.GAS.GameplayEffect.Components
 {
     /// <summary>
     /// 根据标签取消技能

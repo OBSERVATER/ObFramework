@@ -1,7 +1,7 @@
 ﻿
 using System;
 
-namespace ObFramework.Integrated.Resource
+namespace ObFramework.Plugins.Core.Shared.Resource
 {
     public readonly struct AssetKey : IEquatable<AssetKey>
     {

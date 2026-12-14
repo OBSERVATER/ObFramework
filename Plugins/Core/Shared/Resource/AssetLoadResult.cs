@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Integrated.Resource
+﻿namespace ObFramework.Plugins.Core.Shared.Resource
 {
     public readonly struct AssetLoadResult<TAsset, TNativeHandle> where TAsset : class
     {

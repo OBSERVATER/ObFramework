@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Core.Async;
 
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins
 {
     public abstract class PluginApplication
     {

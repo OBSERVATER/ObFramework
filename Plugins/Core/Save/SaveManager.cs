@@ -1,13 +1,14 @@
-﻿using MessagePack;
-using System;
-using System.Linq;
-using ObFramework.Core;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MessagePack;
+using ObFramework.Core;
+using ObFramework.Integrated.Save;
 
-namespace ObFramework.Integrated.Save
+namespace ObFramework.Plugins.Core.Save
 {
     internal class SaveManager
     {

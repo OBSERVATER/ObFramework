@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Adapter.Unity.ViewBinding;
 using ObFramework.Core;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Plugins;
 using UnityEngine.LowLevel;
 using UnityEngine.PlayerLoop;
 
@@ -18,7 +18,7 @@ namespace ObFramework.Adapter.Unity.Core
     {
         private readonly Func<bool> _canDispatch;
         private Action<UnityViewBindings>? _prepare;
-        private ClockPlugin? _clock;
+        private IFrameClock? _clock;
         private UnityViewBindings? _views;
         private bool _installed;
 
@@ -47,7 +47,7 @@ namespace ObFramework.Adapter.Unity.Core
                 await views.ReleaseAsync();
         }
 
-        public void Bind(ClockPlugin clock)
+        public void Bind(IFrameClock clock)
         {
             if (clock == null)
                 throw new ArgumentNullException(nameof(clock));
@@ -79,16 +79,15 @@ namespace ObFramework.Adapter.Unity.Core
                 throw;
             }
         }
-
         public void Unbind()
         {
             if (!_installed)
                 return;
             _clock = null;
             var loop = PlayerLoop.GetCurrentPlayerLoop();
-            var changed = RemoveOwned(ref loop, typeof(ObFTick)) |
-                          RemoveOwned(ref loop, typeof(ObFFixedTick)) |
-                          RemoveOwned(ref loop, typeof(ObFLateTick));
+            bool changed = RemoveOwned(ref loop, typeof(ObFTick)) |
+                           RemoveOwned(ref loop, typeof(ObFFixedTick)) |
+                           RemoveOwned(ref loop, typeof(ObFLateTick));
             if (changed)
                 PlayerLoop.SetPlayerLoop(loop);
             _installed = false;
@@ -98,7 +97,7 @@ namespace ObFramework.Adapter.Unity.Core
         private void OnFixedTick() => Dispatch((clock, canContinue) => clock.DispatchFixed(canContinue));
         private void OnLateTick() => Dispatch((clock, canContinue) => clock.DispatchLate(canContinue));
 
-        private void Dispatch(Action<ClockPlugin, Func<bool>> phase, bool update = false)
+        private void Dispatch(Action<IFrameClock, Func<bool>> phase, bool update = false)
         {
             var clock = _clock;
             if (clock == null || !_canDispatch())
@@ -127,12 +126,12 @@ namespace ObFramework.Adapter.Unity.Core
             Type beforeType, PlayerLoopSystem inserted)
         {
             var parents = root.subSystemList ?? throw new InvalidOperationException("PlayerLoop root has no children.");
-            for (var i = 0; i < parents.Length; i++)
+            for (int i = 0; i < parents.Length; i++)
             {
                 if (parents[i].type != parentType)
                     continue;
                 var source = parents[i].subSystemList ?? throw new InvalidOperationException($"{parentType.Name} has no children.");
-                var index = Array.FindIndex(source, item => item.type == beforeType);
+                int index = Array.FindIndex(source, item => item.type == beforeType);
                 if (index < 0)
                     throw new InvalidOperationException($"{beforeType.Name} was not found.");
                 var target = new PlayerLoopSystem[source.Length + 1];
@@ -151,7 +150,7 @@ namespace ObFramework.Adapter.Unity.Core
             var children = root.subSystemList;
             if (children == null)
                 return false;
-            for (var i = 0; i < children.Length; i++)
+            for (int i = 0; i < children.Length; i++)
             {
                 var callback = children[i].updateDelegate;
                 if (children[i].type == type && callback != null && ReferenceEquals(callback.Target, this))

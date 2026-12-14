@@ -1,6 +1,7 @@
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Extension;
-using ObFramework.Integrated.Clock;
+using ObFramework.Plugins.Core.Clock;
 
 namespace ObFramework.Test.Core.Plugins;
 
@@ -71,7 +72,7 @@ public class PluginApplicationTest
             Assert.That(architecture.GetSystem<IBusiness>().Initialized, Is.True);
             _events.Add("driver-prepare");
         }
-        public void Bind(ClockPlugin clock) => _events.Add("driver-bind");
+        public void Bind(IFrameClock clock) => _events.Add("driver-bind");
         public void Unbind() => _events.Add("driver-unbind");
         public Task ReleaseAsync()
         {

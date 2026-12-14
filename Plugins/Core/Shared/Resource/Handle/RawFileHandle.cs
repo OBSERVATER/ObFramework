@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Text;
 
-namespace ObFramework.Integrated.Resource.Handle
+namespace ObFramework.Plugins.Core.Shared.Resource.Handle
 {
     public class RawFileHandle : AHandle
     {

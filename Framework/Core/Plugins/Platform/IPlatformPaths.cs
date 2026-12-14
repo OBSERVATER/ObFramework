@@ -1,4 +1,4 @@
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins.Platform
 {
     /// <summary>
     /// Thin engine path port. Adapters supply the writable per-user directory so plugins never hard

@@ -1,10 +1,9 @@
-﻿using ObFramework.Integrated.GAS;
-using ObFramework.Integrated.GAS.Attributes.Core;
-using ObFramework.Integrated.GAS.GameplayAbility;
-using ObFramework.Integrated.GAS.GameplayEffect;
-using ObFramework.Integrated.GAS.GameplayEffect.Components;
-using ObFramework.Integrated.GAS.GameplayTag;
-using Tag = ObFramework.Integrated.GAS.GameplayTag.GameplayTag;
+﻿using ObFramework.Plugins.Core.GAS;
+using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.GameplayAbility;
+using ObFramework.Plugins.Core.GAS.GameplayEffect;
+using ObFramework.Plugins.Core.GAS.GameplayEffect.Components;
+using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
 
 namespace ObFramework.Test.Core.Plugins.GAS;
 
@@ -131,7 +130,7 @@ public class AbilityTest
         var enemy = new Enemy(100f);
 
         player.Gas.Attributes.Register(Mana, new Attribute<FormulaFloat, float>(50f, default));
-        var cooldownTag = new GameplayTag("Cooldown.Attack");
+        var cooldownTag = new Tag("Cooldown.Attack");
 
         var commit = new GameplayEffect(
             EEffectDurationType.Duration,

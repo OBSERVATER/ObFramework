@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace ObFramework.Integrated.GAS.GameplayTag
+namespace ObFramework.Plugins.Core.GAS.GameplayTag
 {
     public sealed class TagContainer
     {

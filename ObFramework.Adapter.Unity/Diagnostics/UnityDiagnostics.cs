@@ -1,5 +1,6 @@
 using System.IO;
 using ObFramework.Core;
+using ObFramework.Core.Plugins.Platform;
 using UnityEngine;
 
 namespace ObFramework.Adapter.Unity.Diagnostics

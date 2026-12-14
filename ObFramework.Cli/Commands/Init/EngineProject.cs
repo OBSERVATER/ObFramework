@@ -1,4 +1,4 @@
-using ObFramework.Core;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Cli.Commands.Init
 {

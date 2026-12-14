@@ -1,8 +1,8 @@
 using System;
 using System.Buffers;
-using ObFramework.Integrated.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.Attributes.Core;
 
-namespace ObFramework.Integrated.GAS.Attributes.Creational
+namespace ObFramework.Plugins.Core.GAS.Attributes.Creational
 {
     internal sealed class FormulaBuilderData<T> where T : unmanaged
     {

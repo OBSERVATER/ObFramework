@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Integrated.GAS.GameplayEffect
+﻿namespace ObFramework.Plugins.Core.GAS.GameplayEffect
 {
     /// <summary>
     /// 生效的效果实例

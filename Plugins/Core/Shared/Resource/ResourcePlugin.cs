@@ -1,10 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using ObFramework.Core;
-using ObFramework.Integrated.Resource.Handle;
+using ObFramework.Core.Plugins;
+using ObFramework.Plugins.Core.Shared.Resource.Handle;
 
-namespace ObFramework.Integrated.Resource
+namespace ObFramework.Plugins.Core.Shared.Resource
 {
     public class ResourcePlugin : IPlugin
     {

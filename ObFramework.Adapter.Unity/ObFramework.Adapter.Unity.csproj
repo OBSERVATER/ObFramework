@@ -100,6 +100,5 @@
   <PropertyGroup><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup>
   <ItemGroup>
     <None Remove="../ObFramework.Cli/Resources/UnityGuide.md" />
-    <None Include="../ObFramework.Cli/Resources/UnityGuide.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 </Project>

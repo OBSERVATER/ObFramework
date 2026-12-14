@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ObFramework.Core
+namespace ObFramework.Core.Plugins
 {
     /// <summary>
     /// Host-scoped platform services handed to plugins through <see cref="IPluginContext.GetService{T}"/>.

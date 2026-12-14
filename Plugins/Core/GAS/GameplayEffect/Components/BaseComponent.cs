@@ -1,7 +1,7 @@
 ﻿using System;
-using ObFramework.Integrated.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.Attributes.Core;
 
-namespace ObFramework.Integrated.GAS.GameplayEffect.Components
+namespace ObFramework.Plugins.Core.GAS.GameplayEffect.Components
 {
     public sealed class BaseComponent : AEffectComponent
     {

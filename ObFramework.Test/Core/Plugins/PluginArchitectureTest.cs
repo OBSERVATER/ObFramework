@@ -1,4 +1,5 @@
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Extension;
 using VContainer;
 using static ObFramework.Test.Core.Plugins.PluginHostTest;

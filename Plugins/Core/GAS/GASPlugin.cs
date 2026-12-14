@@ -3,16 +3,17 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
-using ObFramework.Core;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Frame;
+using ObFramework.Core.Plugins;
 using ObFramework.Integrated.Config;
-using ObFramework.Integrated.GAS.Attributes.Core;
-using ObFramework.Integrated.GAS.Config;
-using ObFramework.Integrated.GAS.GameplayEffect.Components;
-using Effect = ObFramework.Integrated.GAS.GameplayEffect.GameplayEffect;
-using Ability = ObFramework.Integrated.GAS.GameplayAbility.GameplayAbility;
+using ObFramework.Plugins.Core.Clock;
+using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.Config;
+using ObFramework.Plugins.Core.GAS.GameplayEffect.Components;
+using Effect = ObFramework.Plugins.Core.GAS.GameplayEffect.GameplayEffect;
+using Ability = ObFramework.Plugins.Core.GAS.GameplayAbility.GameplayAbility;
 
-namespace ObFramework.Integrated.GAS
+namespace ObFramework.Plugins.Core.GAS
 {
     public sealed class GASPlugin : IPlugin, ILogicTickable
     {
@@ -21,35 +22,14 @@ namespace ObFramework.Integrated.GAS
         private readonly List<AbilitySystem?> _systems = new();
 
         private bool _ticking;
-        private readonly bool _loadConfig;
         private readonly GASConfigLibrary _library = new();
-
-        /// <summary>Manifest entry point; configuration loading is opt-in through the other constructor.</summary>
-        public GASPlugin() : this(false, null)
-        {
-        }
-
-        public GASPlugin(bool loadConfig = false, IEnumerable<AttributeKey<float>>? attributes = null)
-        {
-            _loadConfig = loadConfig;
-
-            if (attributes == null)
-                return;
-
-            foreach (var key in attributes)
-                _library.RegisterAttribute(key);
-        }
 
         public Task InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
 
-            if (_loadConfig)
-            {
-                var config = plugins.Get<ConfigPlugin>();
-
-                _library.Load(config.Get<EffectConfig>(), config.Get<AbilityConfig>());
-            }
+            var config = plugins.Get<ConfigPlugin>();
+            _library.Load(config.Get<EffectConfig>(), config.Get<AbilityConfig>());
 
             _clock = plugins.Get<ClockPlugin>();
             _clock.RegisterTickable(this);

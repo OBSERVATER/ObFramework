@@ -1,7 +1,7 @@
 using System;
 using ObFramework.Adapter.Unity.UI;
-using ObFramework.Integrated.Resource;
 using ObFramework.Integrated.UI;
+using ObFramework.Plugins.Core.Shared.Resource;
 
 namespace ObFramework.Plugins.Unity.UI
 {

@@ -1,8 +1,9 @@
 using System.Text;
 using Newtonsoft.Json;
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Integrated.Config;
-using ObFramework.Integrated.Resource;
+using ObFramework.Plugins.Core.Shared.Resource;
 
 namespace ObFramework.Test.Core.Plugins;
 

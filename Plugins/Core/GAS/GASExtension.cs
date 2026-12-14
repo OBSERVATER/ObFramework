@@ -1,12 +1,10 @@
-﻿using ObFramework.Integrated.GAS;
-using ObFramework.Integrated.GAS.Attributes.Core;
-using ObFramework.Integrated.GAS.GameplayAbility;
-using ObFramework.Integrated.GAS.GameplayEffect;
+﻿using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.GameplayAbility;
+using ObFramework.Plugins.Core.GAS.GameplayEffect;
+using Effect = ObFramework.Plugins.Core.GAS.GameplayEffect.GameplayEffect;
+using Ability = ObFramework.Plugins.Core.GAS.GameplayAbility.GameplayAbility;
 
-using Effect = ObFramework.Integrated.GAS.GameplayEffect.GameplayEffect;
-using Ability = ObFramework.Integrated.GAS.GameplayAbility.GameplayAbility;
-
-namespace ObFramework.Extension.Integrated
+namespace ObFramework.Plugins.Core.GAS
 {
     public static class GASExtension
     {

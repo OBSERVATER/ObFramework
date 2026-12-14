@@ -1,5 +1,6 @@
 using ObFramework.Core;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Frame;
+using ObFramework.Core.Plugins;
 
 namespace ObFramework.Extension.Integrated
 {

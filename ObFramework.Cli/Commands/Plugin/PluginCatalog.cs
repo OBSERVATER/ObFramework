@@ -2,6 +2,7 @@
 using Newtonsoft.Json.Converters;
 using ObFramework.Core;
 using ObFramework.Core.Plugins.Ini;
+using ObFramework.Utility.Enums;
 
 namespace ObFramework.Cli.Commands.Plugin;
 

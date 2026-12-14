@@ -1,4 +1,5 @@
 using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Integrated.UI;
 
 namespace ObFramework.Test.Core.UI;

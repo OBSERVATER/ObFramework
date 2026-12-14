@@ -3,9 +3,9 @@ using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ObFramework.Cli.Commands.Config;
-using ObFramework.Integrated.GAS.Attributes.Core;
-using ObFramework.Integrated.GAS.Config;
-using ObFramework.Integrated.GAS.GameplayEffect;
+using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.Core.GAS.Config;
+using ObFramework.Plugins.Core.GAS.GameplayEffect;
 
 namespace ObFramework.Cli.Commands.Table;
 

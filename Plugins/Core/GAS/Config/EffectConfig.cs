@@ -2,9 +2,9 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ObFramework.Integrated.Config;
-using ObFramework.Integrated.GAS.GameplayEffect;
+using ObFramework.Plugins.Core.GAS.GameplayEffect;
 
-namespace ObFramework.Integrated.GAS.Config
+namespace ObFramework.Plugins.Core.GAS.Config
 {
     public sealed class EffectConfig : IConfig
     {
