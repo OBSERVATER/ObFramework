@@ -1,8 +1,8 @@
-﻿using ObFramework.Plugins.Core.GAS;
-using ObFramework.Plugins.Core.GAS.Attributes.Core;
-using ObFramework.Plugins.Core.GAS.GameplayEffect;
-using ObFramework.Plugins.Core.GAS.GameplayEffect.Components;
-using ObFramework.Plugins.Core.GAS.GameplayTag;
+﻿using ObFramework.Plugins.GAS;
+using ObFramework.Plugins.GAS.Attributes.Core;
+using ObFramework.Plugins.GAS.GameplayEffect;
+using ObFramework.Plugins.GAS.GameplayEffect.Components;
+using ObFramework.Plugins.GAS.GameplayTag;
 
 namespace ObFramework.Test.Core.Plugins.GAS;
 

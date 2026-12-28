@@ -1,5 +1,5 @@
 ﻿using ObFramework.Core.Frame;
-using ObFramework.Plugins.Core.Clock;
+using ObFramework.Plugins.Clock;
 
 namespace ObFramework.Test.Core.FrameLoop;
 [TestFixture]

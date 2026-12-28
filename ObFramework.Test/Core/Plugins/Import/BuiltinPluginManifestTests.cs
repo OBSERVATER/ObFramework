@@ -5,7 +5,9 @@ using ObFramework.Cli.Commands.Plugin;
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
 using ObFramework.Core.Plugins.Ini;
-using ObFramework.Plugins.Core.Clock;
+using ObFramework.Plugins.Clock;
+using ObFramework.Plugins.Resource;
+using ObFramework.Plugins.UI;
 using ObFramework.Utility.Enums;
 
 namespace ObFramework.Test.Core.Plugins.Import;
@@ -73,13 +75,29 @@ public sealed class BuiltinPluginManifestTests
     }
 
     [Test]
+    public void SharedImplementationsAreAbstractAndHaveOnlyEngineEntries()
+    {
+        var manifests = PluginCatalog.LoadBuiltinManifests();
+        foreach (var (id, implementation, engines) in new[]
+        {
+            ("obf.ui", typeof(AUIPlugin), new[] { EEngineKind.Unity, EEngineKind.Godot }),
+            ("obf.resource", typeof(AResourcePlugin), new[] { EEngineKind.Godot, EEngineKind.UnrealSharp })
+        })
+        {
+            Assert.That(implementation.IsAbstract, Is.True);
+            Assert.That(manifests.Select(m => m.EntryType), Does.Not.Contain(implementation.FullName));
+            Assert.That(manifests.Where(m => m.Id == id).Select(m => m.Engine), Is.EquivalentTo(engines));
+        }
+    }
+
+    [Test]
     public void CoreClockAndDiagnostics_AreConfigurable()
     {
-        var assembly = typeof(ObFramework.Integrated.Diagnostics.DiagnosticsPlugin).Assembly;
+        var assembly = typeof(ObFramework.Plugins.Diagnostics.DiagnosticsPlugin).Assembly;
         Assert.That(typeof(IPluginCanConfig).IsAssignableFrom(
-            assembly.GetType("ObFramework.Integrated.Clock.ClockPlugin")), Is.True);
+            assembly.GetType("ObFramework.Plugins.Clock.ClockPlugin")), Is.True);
         Assert.That(typeof(IPluginCanConfig).IsAssignableFrom(
-            assembly.GetType("ObFramework.Integrated.Diagnostics.DiagnosticsPlugin")), Is.True);
+            assembly.GetType("ObFramework.Plugins.Diagnostics.DiagnosticsPlugin")), Is.True);
     }
 
     [TestCase(EEngineKind.Unity)]
@@ -100,7 +118,7 @@ public sealed class BuiltinPluginManifestTests
         Assert.That(ini, Does.Contain("Config.TickInterval="));
 
         var registry = PluginGenerator.BuildRegistry(ordered, items);
-        Assert.That(registry, Does.Contain("new global::ObFramework.Integrated.Clock.ClockPlugin()"));
+        Assert.That(registry, Does.Contain("new global::ObFramework.Plugins.Clock.ClockPlugin()"));
         Assert.That(registry, Does.Not.Contain("if (runtime.IsEnabled(\"obf.clock\"))"),
             "Required core plugins must be registered unconditionally.");
         Assert.That(registry, Does.Contain("EnsureDependencies(runtime);"));

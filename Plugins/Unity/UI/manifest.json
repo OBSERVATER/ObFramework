@@ -10,5 +10,7 @@
   "dependencies": [],
   "loadOrder": 50,
   "required": false,
-  "defaultConfigs": {}
+  "defaultConfigs": {
+    "CacheCapacity": "10"
+  }
 }

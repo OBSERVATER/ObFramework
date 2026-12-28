@@ -5,20 +5,22 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using ObFramework.Plugins.Core.Shared.Resource;
+using ObFramework.Plugins.Resource;
 
-namespace ObFramework.Integrated.Config
+using ObFramework.Integrated.Config;
+
+namespace ObFramework.Plugins.Config
 {
     internal sealed class ConfigManager
     {
-        private readonly ResourcePlugin? _assets;
+        private readonly IResourceService? _assets;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private IReadOnlyDictionary<Type, IReadOnlyDictionary<int, IConfig>> _configMap =
             new Dictionary<Type, IReadOnlyDictionary<int, IConfig>>();
         private object? _tables;
         private bool _stopped;
 
-        public ConfigManager(ResourcePlugin? assets) => _assets = assets;
+        public ConfigManager(IResourceService? assets) => _assets = assets;
 
         public async Task LoadAllAsync(IConfigCatalog catalog, CancellationToken ct = default)
         {

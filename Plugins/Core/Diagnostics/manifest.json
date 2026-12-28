@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "payloadType": "SourceCode",
   "engine": "Any",
-  "entryType": "ObFramework.Integrated.Diagnostics.DiagnosticsPlugin",
+  "entryType": "ObFramework.Plugins.Diagnostics.DiagnosticsPlugin",
   "assembly": "",
   "dependencies": [],
   "loadOrder": 10,

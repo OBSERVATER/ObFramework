@@ -13,7 +13,7 @@ public class UnityBindingDiagnosticsTest
     private const string BindingSurfaceSource = """
         using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
         using UnityEngine;
 
         namespace UnityBindingDiagnostics

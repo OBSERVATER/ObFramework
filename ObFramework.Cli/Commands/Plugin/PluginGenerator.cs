@@ -25,6 +25,7 @@ public static class PluginGenerator
         using System;
         using System.Collections.Generic;
         using ObFramework.Core;
+        using ObFramework.Core.Plugins;
         using ObFramework.Core.Plugins.Ini;
 
         namespace ObFramework.Generated

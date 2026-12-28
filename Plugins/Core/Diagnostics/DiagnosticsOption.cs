@@ -1,4 +1,4 @@
-namespace ObFramework.Integrated.Diagnostics
+namespace ObFramework.Plugins.Diagnostics
 {
     public class DiagnosticsOption
     {

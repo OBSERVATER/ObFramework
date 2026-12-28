@@ -17,7 +17,7 @@ namespace ObFramework.Adapter.Unity.EditorTools
     /// <see cref="TypeCache"/> and <see cref="CustomAttributeData"/> (the binding attribute
     /// constructor arguments are read from metadata, so the Editor glue does not need a compile-time
     /// reference to the runtime adapter assembly). The generated <c>RegisterAll</c> only calls the
-    /// Unity adapter registration API.
+    /// UI plugin registry API.
     /// </para>
     /// </summary>
     internal static class ObfUiRegistryCommands
@@ -28,8 +28,8 @@ namespace ObFramework.Adapter.Unity.EditorTools
         private const string BindViewAttributeFullName = "ObFramework.Integrated.ViewBinding.BindViewAttribute";
         // Reflection-based base-type checks (the Editor asmdef does not reference the runtime adapter
         // assemblies); these names are part of the deployed framework contract.
-        private const string WindowBaseTypeFullName = "ObFramework.Integrated.UI.AUIWindow";
-        private const string ViewBaseTypeFullName = "ObFramework.Integrated.UI.AUIView";
+        private const string WindowBaseTypeFullName = "ObFramework.Plugins.Unity.UI.AUIWindow";
+        private const string ViewBaseTypeFullName = "ObFramework.Plugins.UI.AUIView";
         private const string UIBindDataAttributeFullName = "ObFramework.Adapter.Unity.ViewBinding.UIBindDataAttribute";
         private const string UIBindCommandAttributeFullName = "ObFramework.Adapter.Unity.ViewBinding.UIBindCommandAttribute";
 
@@ -174,7 +174,7 @@ namespace ObFramework.Adapter.Unity.EditorTools
                     continue;
 
                 // Only window VCs belong in the static registry: child/reusable components also carry
-                // [BindView] for their own business View, but they are not opened by UIPlugin and must
+                // [BindView] for their own business View, but they are not opened by AUIPlugin and must
                 // not be registered as windows.
                 if (!DerivesFromNamed(type, WindowBaseTypeFullName))
                     continue;

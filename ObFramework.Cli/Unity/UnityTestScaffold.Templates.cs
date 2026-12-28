@@ -53,6 +53,7 @@ internal static partial class UnityTestScaffold
         using System.Threading;
         using System.Threading.Tasks;
         using ObFramework.Core;
+        using ObFramework.Core.Plugins;
 
         namespace Game
         {

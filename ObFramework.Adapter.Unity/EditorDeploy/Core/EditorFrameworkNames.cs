@@ -9,25 +9,25 @@ namespace ObFramework.Editor.Core
     public static class EditorFrameworkNames
     {
         /// <summary>Engine-independent business View base class.</summary>
-        public const string AUIView = "ObFramework.Integrated.UI.AUIView";
+        public const string AUIView = "ObFramework.Plugins.UI.AUIView";
 
         /// <summary>Unity window controller (VC) base class.</summary>
-        public const string AUIWindow = "ObFramework.Adapter.Unity.UI.AUIWindow";
+        public const string AUIWindow = "ObFramework.Plugins.Unity.UI.AUIWindow";
 
         /// <summary>Architecture interface returned by the generated window.</summary>
         public const string IArchitecture = "ObFramework.Core.IArchitecture";
 
         /// <summary>Unity UI level enum.</summary>
-        public const string EUILevel = "ObFramework.Integrated.UI.EUILevel";
+        public const string EUILevel = "ObFramework.Plugins.UI.EUILevel";
 
         /// <summary>Engine-independent UI data interface.</summary>
-        public const string IUIData = "ObFramework.Integrated.UI.IUIData";
+        public const string IUIData = "ObFramework.Plugins.UI.IUIData";
 
         /// <summary>Observable View field attribute consumed by the engine-neutral generator.</summary>
-        public const string ObservablePropertyAttribute = "ObFramework.Integrated.UI.ObservableProperty";
+        public const string ObservablePropertyAttribute = "ObFramework.Plugins.UI.ObservableProperty";
 
         /// <summary>Relay command View method attribute consumed by the engine-neutral generator.</summary>
-        public const string RelayCommandAttribute = "ObFramework.Integrated.UI.RelayCommand";
+        public const string RelayCommandAttribute = "ObFramework.Plugins.UI.RelayCommand";
 
         /// <summary>Window-to-View/contract attribute consumed by the Unity binding generator.</summary>
         public const string BindViewAttribute = "ObFramework.Integrated.ViewBinding.BindView";

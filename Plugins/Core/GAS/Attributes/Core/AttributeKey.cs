@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Plugins.Core.GAS.Attributes.Core
+﻿namespace ObFramework.Plugins.GAS.Attributes.Core
 {
     public abstract class AAttributeKey
     {

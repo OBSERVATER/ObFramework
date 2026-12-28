@@ -41,10 +41,10 @@ namespace ObFramework.Editor.Core
         public string MethodName { get; set; } = "RegisterAll";
 
         /// <summary>
-        /// Fully qualified Unity adapter type used as the <c>RegisterAll</c> parameter, for example
-        /// <c>ObFramework.Adapter.Unity.UI.UnityUIAdapter</c>. Emitted as a <c>global::</c> name.
+        /// Fully qualified registration target type used as the <c>RegisterAll</c> parameter, for example
+        /// <c>ObFramework.Plugins.UI.UIViewRegistry</c>. Emitted as a <c>global::</c> name.
         /// </summary>
-        public string AdapterTypeName { get; set; } = "ObFramework.Adapter.Unity.UI.UnityUIAdapter";
+        public string AdapterTypeName { get; set; } = "ObFramework.Plugins.UI.UIViewRegistry";
 
         /// <summary>
         /// Project-relative registry file path. Empty uses

@@ -1,13 +1,10 @@
-using ObFramework.Adapter.Godot.Resource;
-using ObFramework.Plugins.Core.Shared.Resource;
+using ObFramework.Core.Plugins;
+using ObFramework.Plugins.Resource;
 
 namespace ObFramework.Plugins.Godot.Resource
 {
-    /// <summary>Godot resource plugin entry point; the native backend comes from the Godot adapter.</summary>
-    public sealed class GodotResourcePlugin : ResourcePlugin
+    public sealed class GodotResourcePlugin : AResourcePlugin
     {
-        public GodotResourcePlugin() : base(GodotResourceBackend.Create())
-        {
-        }
+        protected override void ConfigureBackend(IPluginContext plugins) => UseAdapter(new GodotAssetAdapter());
     }
 }

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "payloadType": "SourceCode",
   "engine": "Any",
-  "entryType": "ObFramework.Integrated.Clock.ClockPlugin",
+  "entryType": "ObFramework.Plugins.Clock.ClockPlugin",
   "assembly": "",
   "dependencies": [],
   "loadOrder": 0,

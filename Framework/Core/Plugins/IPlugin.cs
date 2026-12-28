@@ -10,6 +10,12 @@ namespace ObFramework.Core.Plugins
         Task StopAsync(IPluginContext plugins);
     }
 
+    /// <summary>Declares the single-provider contract that the host validates before initialization.</summary>
+    public interface IPluginWithContract : IPlugin
+    {
+        System.Type Contract { get; }
+    }
+
     /// <summary>
     /// Plugin lifecycle context. Plugins resolve other enabled plugins (or a contract interface a
     /// plugin implements, such as <see cref="IFrameClock"/>) and host-supplied platform services.

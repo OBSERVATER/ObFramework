@@ -63,7 +63,7 @@ public partial class ObfGodotEditor : EditorPlugin
                 Write(pair.Key, pair.Value);
             }
             var source = UIRegistrySourceGenerator.BuildSource(table.RegistryNamespace, "GeneratedUIRegistry", "RegisterAll",
-                "ObFramework.Adapter.Godot.UI.GodotUIAdapter", registrations)
+                "ObFramework.Plugins.UI.UIViewRegistry", registrations)
                 .Replace("Unity Editor tooling", "Godot editor tooling").Replace("Explicit Unity", "Explicit Godot")
                 .Replace("Tools/OBF/UI/Generate UI Registry", "Project/Tools/OBF: Generate UI");
             if (!File.Exists(registry) || File.ReadAllText(registry) != source) Write(registry, source);
@@ -77,8 +77,8 @@ public partial class ObfGodotEditor : EditorPlugin
     {
         var sb = new StringBuilder();
         sb.AppendLine("using Godot;").AppendLine("using ObFramework.Core;")
-            .AppendLine("using ObFramework.Integrated.UI;").AppendLine("using ObFramework.Adapter.Godot.UI;")
-            .AppendLine("using ObFramework.Integrated.ViewBinding;").AppendLine("using ObFramework.Integrated.UI.Controls;");
+            .AppendLine("using ObFramework.Plugins.UI;").AppendLine("using ObFramework.Plugins.Godot.UI;")
+            .AppendLine("using ObFramework.Integrated.ViewBinding;").AppendLine("using ObFramework.Plugins.UI.Controls;");
         if (w.Namespace.Length > 0) sb.AppendLine($"namespace {w.Namespace}").AppendLine("{");
         sb.AppendLine($"[BindView(typeof({w.View}), typeof(global::{w.Contract}))]")
             .AppendLine($"public partial class {w.Window} : AUIWindow, global::{w.Contract}").AppendLine("{")

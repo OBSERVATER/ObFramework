@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace ObFramework.Plugins.Core.GAS.GameplayTag
+namespace ObFramework.Plugins.GAS.GameplayTag
 {
     public readonly struct GameplayTag : IEquatable<GameplayTag>
     {

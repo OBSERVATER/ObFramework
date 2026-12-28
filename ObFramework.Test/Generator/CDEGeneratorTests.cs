@@ -15,7 +15,7 @@ public class CDEGeneratorTests
     private const string ObservablePropertySource = """
         using System;
         using System.Collections.Generic;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
 
         namespace CdeSample
         {
@@ -129,7 +129,7 @@ public class CDEGeneratorTests
 
     private const string SyncCommandSource = """
         using System;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
 
         namespace CdeSample
         {
@@ -219,7 +219,7 @@ public class CDEGeneratorTests
         using System.Collections.Generic;
         using System.Threading;
         using System.Threading.Tasks;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
 
         namespace CdeSample
         {
@@ -326,7 +326,7 @@ public class CDEGeneratorTests
         using System;
         using System.Threading;
         using System.Threading.Tasks;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
 
         namespace CdeSample
         {
@@ -446,7 +446,7 @@ public class CDEGeneratorTests
 
     private static string ViewSource(string declaration, string members)
     {
-        return "using System;\nusing System.Threading;\nusing System.Threading.Tasks;\nusing ObFramework.Integrated.UI;\n\n"
+        return "using System;\nusing System.Threading;\nusing System.Threading.Tasks;\nusing ObFramework.Plugins.UI;\n\n"
             + "namespace DiagSample\n{\n"
             + declaration + "\n{\n"
             + members + "\n}\n}\n";
@@ -481,7 +481,7 @@ public class CDEGeneratorTests
     public void NestedViewReportsObf102()
     {
         var source = """
-            using ObFramework.Integrated.UI;
+            using ObFramework.Plugins.UI;
 
             namespace DiagSample
             {
@@ -541,7 +541,7 @@ public class CDEGeneratorTests
     public void UnsupportFieldTypeReportsObf113()
     {
         var source = """
-            using ObFramework.Integrated.UI;
+            using ObFramework.Plugins.UI;
 
             namespace DiagSample
             {

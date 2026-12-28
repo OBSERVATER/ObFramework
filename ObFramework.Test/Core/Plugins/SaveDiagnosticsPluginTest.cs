@@ -2,8 +2,8 @@ using MessagePack;
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
 using ObFramework.Integrated.Save;
-using ObFramework.Integrated.Diagnostics;
-using ObFramework.Plugins.Core.Save;
+using ObFramework.Plugins.Diagnostics;
+using ObFramework.Plugins.Save;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -134,7 +134,13 @@ public class SaveDiagnosticsPluginTest
     {
         var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var sink = new Sink();
-        var host = new PluginHost(new DiagnosticsPlugin(directory,LogEventLevel.Warning, sink));
+        var plugin = new DiagnosticsPlugin();
+        plugin.Configure(new Dictionary<string, string>
+        {
+            ["OutputDirPath"] = directory,
+            ["MinLevel"] = "Warning"
+        });
+        var host = new PluginHost(new PluginPlatformServices().Add<ILogEventSink>(sink), plugin);
         try
         {
             Assert.That(Directory.Exists(directory), Is.False);

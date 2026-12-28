@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Plugins.Core.GAS.GameplayAbility
+﻿namespace ObFramework.Plugins.GAS.GameplayAbility
 {
     public abstract class AAbilityBehaviour
     {

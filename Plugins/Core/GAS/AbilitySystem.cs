@@ -1,11 +1,11 @@
 ﻿using System;
-using ObFramework.Plugins.Core.GAS.Attributes.Core;
-using ObFramework.Plugins.Core.GAS.GameplayAbility;
-using ObFramework.Plugins.Core.GAS.GameplayCue;
-using ObFramework.Plugins.Core.GAS.GameplayEffect;
-using ObFramework.Plugins.Core.GAS.GameplayTag;
+using ObFramework.Plugins.GAS.Attributes.Core;
+using ObFramework.Plugins.GAS.GameplayAbility;
+using ObFramework.Plugins.GAS.GameplayCue;
+using ObFramework.Plugins.GAS.GameplayEffect;
+using ObFramework.Plugins.GAS.GameplayTag;
 
-namespace ObFramework.Plugins.Core.GAS
+namespace ObFramework.Plugins.GAS
 {
     public sealed class AbilitySystem : IDisposable
     {

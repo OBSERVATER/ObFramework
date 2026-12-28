@@ -29,10 +29,12 @@
                       ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- Normal builds compile the entry type against the adapter. CI packs the source package
+  <Import Project="..\..\ObFramework.Adapter.UnrealSharp\UnrealSharpReferences.props" />
+
+  <!-- Normal builds compile the native implementations against the adapter. CI packs the source package
        without an Unreal Engine installation (PackUnrealSharpSources=true skips both). -->
   <ItemGroup Condition="'$(PackUnrealSharpSources)' != 'true'">
-    <Compile Include="Resource\**\*.cs" />
+    <Compile Include="Resource\**\*.cs;UI\**\*.cs" />
     <ProjectReference Include="..\..\ObFramework.Adapter.UnrealSharp\ObFramework.Adapter.UnrealSharp.csproj" PrivateAssets="all" />
   </ItemGroup>
 

@@ -5,10 +5,14 @@
   "version": "1.0.0",
   "payloadType": "SourceCode",
   "engine": "Any",
-  "entryType": "ObFramework.Integrated.Save.SavePlugin",
+  "entryType": "ObFramework.Plugins.Save.SavePlugin",
   "assembly": "",
   "dependencies": [],
   "loadOrder": 30,
   "required": false,
-  "defaultConfigs": {}
+  "defaultConfigs": {
+    "Version": "1",
+    "Directory": "Saves",
+    "Storage": "File"
+  }
 }

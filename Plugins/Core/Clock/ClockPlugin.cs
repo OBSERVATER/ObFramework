@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using ObFramework.Core.Frame;
 using ObFramework.Core.Plugins;
 
-namespace ObFramework.Plugins.Core.Clock
+namespace ObFramework.Plugins.Clock
 {
     /// <summary>
     /// Engine-neutral frame clock plugin. It owns tick accumulation and the frame dispatcher; engine

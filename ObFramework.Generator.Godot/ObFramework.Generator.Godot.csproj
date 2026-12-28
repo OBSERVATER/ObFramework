@@ -4,7 +4,6 @@
         <LangVersion>9.0</LangVersion>
         <Nullable>enable</Nullable>
         <IsRoslynComponent>true</IsRoslynComponent>
-        <DefineConstants>$(DefineConstants);OBF_GODOT</DefineConstants>
         <IncludeBuildOutput>false</IncludeBuildOutput>
         <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     </PropertyGroup>
@@ -25,7 +24,7 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="../ObFramework.Generator/Integrated/CDE/CdeSourceRules.cs" Link="CdeSourceRules.cs" />
-        <Compile Include="../ObFramework.Generator.Unity/UIBindingSupport.cs" Link="UIBindingSupport.cs" />
-        <Compile Include="../ObFramework.Generator.Unity/UIBindingEmitter.cs" Link="UIBindingEmitter.cs" />
+        <Compile Include="../ObFramework.Generator/Binding/*.cs" Link="Binding/%(Filename)%(Extension)" />
+        <Compile Include="../ObFramework.Generator/Binding/Portable/*.cs" Link="Binding/Portable/%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

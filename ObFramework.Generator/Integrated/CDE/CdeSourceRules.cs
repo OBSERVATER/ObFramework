@@ -4,15 +4,8 @@ using System.Globalization;
 namespace ObFramework.Generator.Integrated.CDE
 {
     /// <summary>
-    /// The single shared source-declaration naming rule used by BOTH generators: the engine-neutral
-    /// CDE generator (CdeSymbols) and the Unity engine binding generator (ViewSourceModel), which
-    /// re-derives the same property and command names from the business View source declarations.
-    ///
-    /// This file is compiled into each generator assembly independently (the CDE project includes it
-    /// directly; ObFramework.Generator.Unity links it with a Compile Include item and there is NO
-    /// project reference between the two generator assemblies), so one declaration can never be
-    /// interpreted differently by the two pipelines. The file is self-contained: BCL only, no Roslyn
-    /// and no Framework dependency, and generated code has no runtime dependency on it.
+    /// The CDE generator and each engine binding generator compile these BCL-only rules
+    /// into their own analyzer so they agree on generated property and command names.
     /// </summary>
     internal static class CdeSourceRules
     {

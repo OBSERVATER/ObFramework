@@ -1,7 +1,7 @@
 ﻿using System;
-using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.GAS.Attributes.Core;
 
-namespace ObFramework.Plugins.Core.GAS.GameplayEffect.Components
+namespace ObFramework.Plugins.GAS.GameplayEffect.Components
 {
     public sealed class SlotComponent : AEffectComponent
     {

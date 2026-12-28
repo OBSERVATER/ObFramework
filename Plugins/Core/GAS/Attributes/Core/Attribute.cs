@@ -1,7 +1,7 @@
 using System;
 using System.Buffers;
 
-namespace ObFramework.Plugins.Core.GAS.Attributes.Core
+namespace ObFramework.Plugins.GAS.Attributes.Core
 {
     public interface IAttribute<T> : IDisposable where T : struct
     {

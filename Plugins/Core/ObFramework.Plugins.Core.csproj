@@ -16,17 +16,16 @@
     <ProjectReference Include="..\..\Framework\ObFramework.csproj" />
   </ItemGroup>
 
-  <!-- The shared UI/Resource plugin implementation exposes the same internal seams the engine
-       adapters used while it lived in the base assembly. -->
+  <!-- UnrealSharp also compiles plugin sources in the host's woven adapter assembly. -->
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
-      <_Parameter1>ObFramework.Adapter.Unity</_Parameter1>
+      <_Parameter1>ObFramework.Plugins.Unity</_Parameter1>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
-      <_Parameter1>ObFramework.Adapter.Unity.EditorTools</_Parameter1>
+      <_Parameter1>ObFramework.Plugins.Godot</_Parameter1>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
-      <_Parameter1>ObFramework.Adapter.Godot</_Parameter1>
+      <_Parameter1>ObFramework.Plugins.UnrealSharp</_Parameter1>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>ObFramework.Adapter.UnrealSharp</_Parameter1>

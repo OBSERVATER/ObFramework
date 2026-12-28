@@ -1,6 +1,6 @@
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
-using ObFramework.Integrated.UI;
+using ObFramework.Plugins.UI;
 
 namespace ObFramework.Test.Core.UI;
 
@@ -9,7 +9,7 @@ public class UILifecycleTest
 {
     private static async Task<PluginHost> StartAsync(TestUIAdapter adapter, int capacity = 1)
     {
-        var host = new PluginHost(new UIPlugin(adapter, capacity));
+        var host = new PluginHost(new TestUIPlugin(adapter, capacity));
         await host.StartAsync();
         return host;
     }
@@ -21,7 +21,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var firstData = new TestData("first");
             var view = await ui.OpenAsync<FirstView>(data: firstData);
             Assert.That(view!.CountOf("init"), Is.EqualTo(1));
@@ -64,7 +64,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<FirstView>();
             ui.Close(view);
             Assert.That(view!.CountOf("enabled"), Is.Zero);
@@ -87,7 +87,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<FirstView>();
             ui.Close(view);
             ui.Close(view);
@@ -115,7 +115,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var error = await Assert.ThrowsAsync<InvalidOperationException>(async () => await ui.OpenAsync<FirstView>());
             Assert.That(error!.Message, Does.Contain("fake open failure"));
             Assert.That(adapter.ReleasedCount, Is.EqualTo(1));
@@ -141,7 +141,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             await Assert.ThrowsAsync<InvalidOperationException>(async () => await ui.OpenAsync<FirstView>());
             Assert.That(ui.TryGet<FirstView>(out _), Is.False);
             var view = await ui.OpenAsync<FirstView>();
@@ -162,7 +162,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var overlay = await ui.OpenAsync<FirstView>();
             Assert.Throws<InvalidOperationException>(() => ui.Push(overlay!));
         }
@@ -179,7 +179,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var data = new TestData("stack");
             var first = await ui.OpenAsync<FirstView>(data: data);
             ui.Push(first!);
@@ -208,7 +208,7 @@ public class UILifecycleTest
     {
         var adapter = new TestUIAdapter().Map<FirstView>();
         var host = await StartAsync(adapter);
-        var ui = host.Context.Get<UIPlugin>();
+        var ui = host.Context.Get<AUIPlugin>();
         var view = await ui.OpenAsync<FirstView>();
         await host.StopAsync();
         Assert.That(view!.CountOf("close"), Is.EqualTo(1));
@@ -219,7 +219,7 @@ public class UILifecycleTest
     /// <summary>View that closes itself from OnOpen, exercising the manager's reentrancy checks.</summary>
     public sealed class SelfClosingView : TestView
     {
-        public static UIPlugin? Ui;
+        public static AUIPlugin? Ui;
         public bool CloseOnOpen;
 
         protected override void OnOpen(IUIData? data)
@@ -240,7 +240,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             SelfClosingView.Ui = ui;
 
             var view = await ui.OpenAsync<SelfClosingView>();
@@ -266,7 +266,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             SelfClosingView.Ui = ui;
             var view = await ui.OpenAsync<SelfClosingView>();
             Assert.That(view, Is.Not.Null);
@@ -297,7 +297,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
 
             await Assert.ThrowsAsync<InvalidOperationException>(async () => await ui.OpenAsync<FirstView>());
 
@@ -318,7 +318,7 @@ public class UILifecycleTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var first = await ui.OpenAsync<FirstView>();
             ui.Push(first!);
             var second = await ui.OpenAsync<SecondView>();

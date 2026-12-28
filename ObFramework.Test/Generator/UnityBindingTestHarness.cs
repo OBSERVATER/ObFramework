@@ -39,7 +39,7 @@ internal static class UnityBindingTestHarness
     public const string SurfaceSource = """
         using System;
         using ObFramework.Core;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
 
         namespace UnityEngine
         {
@@ -228,6 +228,10 @@ internal static class UnityBindingTestHarness
                     => (controller as IGeneratedUIBinding)?.RefreshBindings();
             }
 
+        }
+
+        namespace ObFramework.Plugins.Unity.UI
+        {
             /// <summary>
             /// Test double for the engine boundary. It mirrors the real implementation: dispatch through
             /// View.GetArchitecture(), count calls and capture reported exceptions instead of logging.
@@ -270,7 +274,7 @@ internal static class UnityBindingTestHarness
             ?? throw new InvalidOperationException("TRUSTED_PLATFORM_ASSEMBLIES is unavailable.");
         var references = trustedPlatformAssemblies
             .Split(Path.PathSeparator)
-            .Append(typeof(ObFramework.Integrated.UI.AUIView).Assembly.Location)
+            .Append(typeof(ObFramework.Plugins.UI.AUIView).Assembly.Location)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
             .ToArray();

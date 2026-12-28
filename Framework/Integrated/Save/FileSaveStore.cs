@@ -15,9 +15,13 @@ namespace ObFramework.Integrated.Save
     {
         private readonly string _path;
 
-        public FileSaveStore(string path)
+        public FileSaveStore(string path) : this(path, "Saves")
         {
-            _path = Path.Combine(path,"Saves");
+        }
+
+        public FileSaveStore(string path, string directory)
+        {
+            _path = Path.Combine(path, directory);
         }
 
         public void Delete(string slotId)

@@ -5,10 +5,12 @@
   "version": "1.0.0",
   "payloadType": "SourceCode",
   "engine": "Any",
-  "entryType": "ObFramework.Integrated.Random.RandomPlugin",
+  "entryType": "ObFramework.Plugins.Random.RandomPlugin",
   "assembly": "",
   "dependencies": [],
   "loadOrder": 20,
   "required": false,
-  "defaultConfigs": {}
+  "defaultConfigs": {
+    "RandomSeed": "Auto"
+  }
 }

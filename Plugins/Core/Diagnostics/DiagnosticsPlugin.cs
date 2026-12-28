@@ -10,7 +10,7 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 
-namespace ObFramework.Integrated.Diagnostics
+namespace ObFramework.Plugins.Diagnostics
 {
     /// <summary>
     /// Engine-neutral diagnostics plugin. Log output goes to a rolling file and, when an engine
@@ -19,9 +19,6 @@ namespace ObFramework.Integrated.Diagnostics
     /// </summary>
     public sealed class DiagnosticsPlugin : IPlugin, IPluginCanConfig
     {
-        private readonly string? _outputDirectory;
-        private readonly ILogEventSink? _extraSink;
-        private readonly ILogger? _externalLogger;
         private readonly DiagnosticsManager _manager = new DiagnosticsManager();
         private LogEventLevel _level = LogEventLevel.Debug;
         private string? _outputDirectoryPath;
@@ -58,7 +55,7 @@ namespace ObFramework.Integrated.Diagnostics
 
             if (TryGet(content, "MinLevel", out string levelText))
             {
-                if (!Enum.TryParse<LogEventLevel>(levelText, ignoreCase: true, out var level))
+                if (!Enum.TryParse<LogEventLevel>(levelText, ignoreCase: true, out var level) || !Enum.IsDefined(typeof(LogEventLevel), level))
                     throw new FormatException($"Invalid MinLevel '{levelText}' for plugin 'obf.diagnostics'.");
                 _level = level;
             }
@@ -66,9 +63,6 @@ namespace ObFramework.Integrated.Diagnostics
 
         private string OutputDirectory(IPluginContext plugins)
         {
-            if (!string.IsNullOrWhiteSpace(_outputDirectory))
-                return _outputDirectory!;
-
             string configured = _outputDirectoryPath ?? DefaultOutputDirectoryName;
             if (Path.IsPathRooted(configured))
                 return configured;
@@ -84,16 +78,17 @@ namespace ObFramework.Integrated.Diagnostics
         Task IPlugin.InitAsync(IPluginContext plugins, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            if (_externalLogger != null)
+            if (plugins.GetService<ILogger>() is ILogger externalLogger)
             {
-                _manager.Initialize(_externalLogger);
+                _manager.Initialize(externalLogger);
                 return Task.CompletedTask;
             }
 
             var platform = plugins.GetService<IPlatformLogSink>();
             var sinks = new List<ILogEventSink>();
-            if (_extraSink != null)
-                sinks.Add(_extraSink);
+            var extraSink = plugins.GetService<ILogEventSink>();
+            if (extraSink != null)
+                sinks.Add(extraSink);
             if (platform != null)
                 sinks.Add(new PlatformLogSinkAdapter(platform));
 

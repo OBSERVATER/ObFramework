@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Plugins.Core.GAS.GameplayEffect
+﻿namespace ObFramework.Plugins.GAS.GameplayEffect
 {
     /// <summary>
     /// 记录效果的来源和目标

@@ -3,7 +3,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ObFramework.Integrated.Config;
 
-namespace ObFramework.Plugins.Core.GAS.Config
+namespace ObFramework.Plugins.GAS.Config
 {
     public sealed class AbilityConfig : IConfig
     {

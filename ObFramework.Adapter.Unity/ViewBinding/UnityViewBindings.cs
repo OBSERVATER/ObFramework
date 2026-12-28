@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Core;
-using ObFramework.Integrated.UI;
 using ObFramework.Integrated.ViewBinding;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -31,24 +30,12 @@ namespace ObFramework.Adapter.Unity.ViewBinding
             if (Current != null)
                 throw new InvalidOperationException("Another OBF Unity view binding runtime is active.");
             _stopping = stopping;
-            ConfigureMainThreadDispatch();
             SceneManager.sceneLoaded += OnSceneLoaded;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
             Current = this;
         }
 
-        private static void ConfigureMainThreadDispatch()
-        {
-            var mainThreadId = Thread.CurrentThread.ManagedThreadId;
-            var mainThread = SynchronizationContext.Current;
-            UIBindingDispatch.ConfigureMainThread(mainThreadId, action =>
-            {
-                if (mainThread != null)
-                    mainThread.Post(_ => action(), null);
-                else
-                    action();
-            });
-        }
+        internal Action<MonoBehaviour, IController>? InitializeView { get; set; }
 
         public void Prepare(IArchitecture architecture) => _architecture = architecture;
 
@@ -141,8 +128,7 @@ namespace ObFramework.Adapter.Unity.ViewBinding
                     if (controllerArchitecture != null && !ReferenceEquals(controllerArchitecture, _architecture))
                         throw new InvalidOperationException($"View controller '{controller.GetType().FullName}' resolves a different architecture than the active view-binding runtime; generated GetArchitecture() and the bootstrapped architecture must agree.");
                 }
-                if (controller is not IUIWindow && view is AUIView childView)
-                    childView.InitView(null);
+                InitializeView?.Invoke(controller, view);
                 binding.Initialize(view);
                 if (!controller)
                     RemoveAndRelease(binding);

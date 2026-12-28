@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Compile Include="..\ObFramework.Generator\Integrated\CDE\CdeSourceRules.cs" Link="CdeSourceRules.cs" />
+    <Compile Include="../ObFramework.Generator/Binding/*.cs" Link="Binding/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

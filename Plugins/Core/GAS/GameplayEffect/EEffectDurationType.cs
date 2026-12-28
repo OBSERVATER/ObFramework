@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Plugins.Core.GAS.GameplayEffect
+﻿namespace ObFramework.Plugins.GAS.GameplayEffect
 {
     public enum EEffectDurationType
     {

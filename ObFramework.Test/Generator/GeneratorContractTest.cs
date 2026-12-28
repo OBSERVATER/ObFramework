@@ -1,7 +1,5 @@
 using System.Reflection;
 using Microsoft.CodeAnalysis;
-using ObFramework.Generator.Integrated.CDE;
-using ObFramework.Generator.Unity;
 
 namespace ObFramework.Test.Generator;
 
@@ -17,9 +15,11 @@ public sealed class GeneratorContractTest
 
     [TestCase("ObFramework.Generator")]
     [TestCase("ObFramework.Generator.Unity")]
+    [TestCase("ObFramework.Generator.Godot")]
+    [TestCase("ObFramework.Generator.UnrealSharp")]
     public void EveryDiagnosticHasAccurateReleaseMetadata(string project)
     {
-        var assembly = project == "ObFramework.Generator" ? typeof(CdeGenerator).Assembly : typeof(ViewBindingGenerator).Assembly;
+        var assembly = Assembly.Load(new AssemblyName(project));
         var descriptors = assembly.GetTypes()
             .SelectMany(type => type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
             .Where(field => field.FieldType == typeof(DiagnosticDescriptor))

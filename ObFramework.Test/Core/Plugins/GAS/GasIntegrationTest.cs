@@ -1,15 +1,16 @@
-﻿using System.Text;
+using System.Text;
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
 using ObFramework.Extension.Integrated;
 using ObFramework.Integrated.Config;
-using ObFramework.Plugins.Core.Clock;
-using ObFramework.Plugins.Core.GAS;
-using ObFramework.Plugins.Core.GAS.Attributes.Core;
-using ObFramework.Plugins.Core.GAS.Config;
-using ObFramework.Plugins.Core.GAS.GameplayCue;
-using ObFramework.Plugins.Core.Shared.Resource;
-using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
+using ObFramework.Plugins.Config;
+using ObFramework.Plugins.Clock;
+using ObFramework.Plugins.GAS;
+using ObFramework.Plugins.GAS.Attributes.Core;
+using ObFramework.Plugins.GAS.Config;
+using ObFramework.Plugins.GAS.GameplayCue;
+using ObFramework.Plugins.Resource;
+using Tag = ObFramework.Plugins.GAS.GameplayTag.GameplayTag;
 
 namespace ObFramework.Test.Core.Plugins.GAS;
 
@@ -18,6 +19,15 @@ public class GasIntegrationTest
 {
     private static readonly AttributeKey<float> Health = new("Health");
     private static readonly AttributeKey<float> Mana = new("Mana");
+
+    private sealed class CombatAttributes : IGASConfigRegistrar
+    {
+        public void Register(GASConfigLibrary library)
+        {
+            library.RegisterAttribute(Health);
+            library.RegisterAttribute(Mana);
+        }
+    }
 
     private sealed class Catalog : IConfigCatalog
     {
@@ -145,13 +155,13 @@ public class GasIntegrationTest
             }
         };
 
+        var gas = new GASPlugin();
+        gas.RegisterConfiguration(new CombatAttributes());
         var host = new PluginHost(
-            new GASPlugin(
-                loadConfig: true,
-                attributes: [Health, Mana]),
             new ClockPlugin(0.1f),
+            new TestResourcePlugin(adapter),
             new ConfigPlugin(new Catalog()),
-            ResourcePlugin.Create(adapter)
+            gas
         );
 
         try

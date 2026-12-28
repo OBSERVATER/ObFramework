@@ -4,11 +4,21 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using ObFramework.Core;
-using ObFramework.Integrated.UI;
 using ObFramework.Integrated.ViewBinding;
 
 namespace ObFramework.Adapter.Godot.ViewBinding
 {
+    // The scene tree owns node and tick lifetimes. Optional presentation code handles display bindings.
+    internal interface IViewPresentation
+    {
+        bool ControlsBranch(Node node);
+        void Attach(Node node, IController view);
+        void Ready(Node node, IController view);
+        void Refresh(Node node);
+        void Suspend(Node node);
+        void Detach(Node node);
+    }
+
     internal sealed class GodotViewBindings
     {
         private readonly SceneTree _tree;
@@ -21,6 +31,7 @@ namespace ObFramework.Adapter.Godot.ViewBinding
         private bool _closing;
 
         public static GodotViewBindings? Current { get; private set; }
+        internal IViewPresentation? Presentation { get; set; }
         public bool IsReady => _architecture != null && !_closing && !_stopping.IsCancellationRequested;
 
         public GodotViewBindings(SceneTree tree, CancellationToken stopping)
@@ -29,8 +40,6 @@ namespace ObFramework.Adapter.Godot.ViewBinding
                 throw new InvalidOperationException("Another OBF Godot view binding runtime is active.");
             _tree = tree;
             _stopping = stopping;
-            UIBindingDispatch.ConfigureMainThread(System.Environment.CurrentManagedThreadId,
-                action => Callable.From(action).CallDeferred());
             _tree.NodeAdded += OnNodeAdded;
             _tree.NodeRemoved += OnNodeRemoved;
             Current = this;
@@ -73,9 +82,10 @@ namespace ObFramework.Adapter.Godot.ViewBinding
 
         private bool GetInitialEnabled(Node node)
         {
-            if (node is IUIWindow) return false;
+            if (Presentation == null) return true;
+            if (Presentation.ControlsBranch(node)) return false;
             for (var parent = node.GetParent(); parent != null; parent = parent.GetParent())
-                if (parent is IUIWindow) return Find(parent)?.RequestedEnabled ?? false;
+                if (Presentation.ControlsBranch(parent)) return Find(parent)?.RequestedEnabled ?? false;
             return true;
         }
 
@@ -235,7 +245,6 @@ namespace ObFramework.Adapter.Godot.ViewBinding
             }
             _pending.Clear();
             Current = null;
-            UIBindingDispatch.ConfigureMainThread(-1, null);
             if (errors.Count > 0) throw new AggregateException("Godot view cleanup failed.", errors);
         }
     }

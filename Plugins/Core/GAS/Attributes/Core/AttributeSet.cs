@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace ObFramework.Plugins.Core.GAS.Attributes.Core
+namespace ObFramework.Plugins.GAS.Attributes.Core
 {
     public sealed class AttributeSet : IDisposable
     {

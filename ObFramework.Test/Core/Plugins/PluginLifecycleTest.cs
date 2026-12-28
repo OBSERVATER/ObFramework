@@ -81,19 +81,20 @@ public class PluginLifecycleTest
     }
 
     [Test]
-    public async Task PluginCannotAccessAnUndeclaredDependencyDuringInitialization()
+    public async Task PluginCannotAccessAMissingDependencyDuringInitialization()
     {
         var events = new List<string>();
         var host = new PluginHost(new CounterPlugin(events), new Plugin<First>
         {
             Initialize = (plugins, _) =>
             {
-                plugins.Get<CounterPlugin>();
+                Assert.That(plugins.TryGet<Plugin<Second>>(out var missing), Is.False);
+                plugins.Get<Plugin<Second>>();
                 return Task.CompletedTask;
             }
         });
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () => await host.StartAsync());
-        Assert.That(error!.Message, Does.Contain("did not declare dependency"));
+        Assert.That(error!.Message, Does.Contain("not enabled"));
         Assert.That(events, Is.EqualTo(new[] { "counter:init", "counter:stop" }));
         await host.StopAsync();
     }

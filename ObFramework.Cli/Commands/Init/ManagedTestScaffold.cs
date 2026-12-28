@@ -158,6 +158,7 @@ internal sealed class ManagedTestScaffold
         using System.Threading;
         using System.Threading.Tasks;
         using ObFramework.Core;
+        using ObFramework.Core.Plugins;
 
         namespace ObFrameworkGame
         {

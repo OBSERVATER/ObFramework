@@ -8,7 +8,7 @@ using MessagePack;
 using ObFramework.Core;
 using ObFramework.Integrated.Save;
 
-namespace ObFramework.Plugins.Core.Save
+namespace ObFramework.Plugins.Save
 {
     internal class SaveManager
     {

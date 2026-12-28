@@ -1,13 +1,14 @@
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
 using ObFramework.Integrated.Config;
-using ObFramework.Integrated.Diagnostics;
+using ObFramework.Plugins.Config;
+using ObFramework.Plugins.Diagnostics;
 using ObFramework.Integrated.Save;
-using ObFramework.Integrated.UI;
-using ObFramework.Plugins.Core.Save;
-using ObFramework.Plugins.Core.Shared.Resource;
+using ObFramework.Plugins.UI;
+using ObFramework.Plugins.Save;
+using ObFramework.Plugins.Resource;
 using ObFramework.Test.Core.UI;
-using Serilog.Events;
+using Serilog.Core;
 using ResourceTests = ObFramework.Test.Core.Plugins.ResourceConfigPluginTest;
 using SaveTests = ObFramework.Test.Core.Plugins.SaveDiagnosticsPluginTest;
 
@@ -16,9 +17,21 @@ namespace ObFramework.Test.Core.Plugins;
 [TestFixture]
 public class PluginCompositionTest
 {
+    private sealed class CompositionUIPlugin(Application app) : AUIPlugin
+    {
+        protected override IUIAdapter CreateAdapter(IPluginContext plugins)
+            => app.UI = new TestUIAdapter(plugins.Get<IResourceService>()).Map<FirstView>();
+
+        protected override async Task ShutdownAdapterAsync(IUIAdapter adapter)
+        {
+            using var handle = await app.UI.Assets!.LoadRawFileAsync("rows");
+            app.ResourcesAvailableDuringUIStop = handle.Get<string>()!.Contains("seven");
+        }
+    }
+
     private sealed class Application : PluginApplication
     {
-        private readonly string _directory;
+        private readonly DiagnosticsPlugin _diagnostics = new();
         public readonly ResourceTests.AssetAdapter Assets = new();
         public readonly SaveTests.Store Store = new();
         public readonly SaveTests.Sink Sink = new();
@@ -26,20 +39,21 @@ public class PluginCompositionTest
         public bool ResourcesAvailableDuringUIStop;
         public Application(string directory)
         {
-            _directory = directory;
+            AddPlatformService<ILogEventSink>(Sink);
+            _diagnostics.Configure(new Dictionary<string, string>
+            {
+                ["OutputDirPath"] = directory,
+                ["MinLevel"] = "Information"
+            });
             Assets.Files["rows"] = "[{\"Id\":7,\"Name\":\"seven\"}]";
         }
         protected override IPlugin[] CreatePlugins() => new IPlugin[]
         {
+            new TestResourcePlugin(Assets),
             new ConfigPlugin(new ResourceTests.Catalog()),
-            new UIPlugin(assets => UI = new TestUIAdapter(assets).Map<FirstView>(), shutdown: async _ =>
-            {
-                using var handle = await UI.Assets!.LoadRawFileAsync("rows");
-                ResourcesAvailableDuringUIStop = handle.Get<string>()!.Contains("seven");
-            }),
+            new CompositionUIPlugin(this),
             new SavePlugin(Store),
-            new DiagnosticsPlugin(_directory, LogEventLevel.Information,Sink),
-            ResourcePlugin.Create(Assets)
+            _diagnostics
         };
         protected override IArchitecture CreateArchitecture(IPluginContext plugins)
         {
@@ -77,7 +91,7 @@ public class PluginCompositionTest
             model.Value = 0;
             await save.LoadAsync("slot");
             Assert.That(model.Value, Is.EqualTo(42));
-            var ui = architecture.GetPlugin<UIPlugin>();
+            var ui = architecture.GetPlugin<AUIPlugin>();
             var view = await ui.OpenAsync<FirstView>();
             ui.Close(view!);
             architecture.GetPlugin<DiagnosticsPlugin>().GetLogger("Composition").Warning("composition-complete");

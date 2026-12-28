@@ -2,7 +2,7 @@ using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using ObFramework.Generator.Integrated.CDE;
-using ObFramework.Integrated.UI;
+using ObFramework.Plugins.UI;
 
 namespace ObFramework.Test.Generator;
 
@@ -16,7 +16,7 @@ public class NativeControlBindingTest
         string native = godot ? "Godot" : "UnrealSharp.UMG";
         string node = godot ? "Node" : "UUserWidget";
         string source = $$"""
-            using ObFramework.Integrated.UI.Controls;
+            using ObFramework.Plugins.UI.Controls;
             namespace {{native}} { public class {{node}} { } }
             public partial class Window : {{native}}.{{node}}
             {
@@ -37,17 +37,37 @@ public class NativeControlBindingTest
     [TestCase("UnrealSharp")]
     public void WindowReopenRefreshesStateAndSubscribesOnce(string engine)
     {
+        string source = WindowSource(engine);
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Append(typeof(AUIView).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create(Guid.NewGuid().ToString("N"),
+            new[] { CSharpSyntaxTree.ParseText(source) }, references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        IIncrementalGenerator generator = engine == "Godot" ? new ObFramework.Generator.Godot.ViewBindingGenerator()
+            : new ObFramework.Generator.UnrealSharp.ViewBindingGenerator();
+        CSharpGeneratorDriver.Create(generator, new CdeGenerator())
+            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        Assert.That(diagnostics, Is.Empty);
+        using var stream = new MemoryStream();
+        var result = output.Emit(stream);
+        Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+        var method = Assembly.Load(stream.ToArray()).GetType("Window")!.GetMethod("Exercise")!;
+        Assert.That(method.Invoke(null, null), Is.EqualTo(true));
+    }
+
+    internal static string WindowSource(string engine)
+    {
         bool godot = engine == "Godot";
         string native = godot ? "Godot" : "UnrealSharp.UMG";
         string node = godot ? "Node" : "UUserWidget";
         string label = godot ? "Label" : "UTextBlock";
         string button = godot ? "Button" : "UButton";
-        string runtime = godot ? "ObFramework.Adapter.Godot.ViewBinding" : "ObFramework.Adapter.UnrealSharp.UI";
-        string source = $$"""
+        string runtime = godot ? "ObFramework.Plugins.Godot.UI" : "ObFramework.Plugins.UnrealSharp.UI";
+        return $$"""
             using System;
             using ObFramework.Core;
-            using ObFramework.Integrated.UI;
-            using ObFramework.Integrated.UI.Controls;
+            using ObFramework.Plugins.UI;
+            using ObFramework.Plugins.UI.Controls;
             using ObFramework.Integrated.ViewBinding;
             using {{native}};
             namespace {{native}}
@@ -108,20 +128,5 @@ public class NativeControlBindingTest
                 }
             }
             """;
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Append(typeof(AUIView).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path));
-        var compilation = CSharpCompilation.Create(Guid.NewGuid().ToString("N"),
-            new[] { CSharpSyntaxTree.ParseText(source) }, references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        IIncrementalGenerator generator = godot ? new ObFramework.Generator.Godot.ViewBindingGenerator()
-            : new ObFramework.Generator.UnrealSharp.ViewBindingGenerator();
-        CSharpGeneratorDriver.Create(generator, new CdeGenerator())
-            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
-        Assert.That(diagnostics, Is.Empty);
-        using var stream = new MemoryStream();
-        var result = output.Emit(stream);
-        Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-        var method = Assembly.Load(stream.ToArray()).GetType("Window")!.GetMethod("Exercise")!;
-        Assert.That(method.Invoke(null, null), Is.EqualTo(true));
     }
 }

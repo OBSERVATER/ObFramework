@@ -96,7 +96,9 @@ namespace ObFramework.Core.Plugins
             public bool TryGet<T>(out T plugin) where T : class
             {
                 plugin = null!;
-                if (!_host.TryResolve(typeof(T), out var provider))
+                if (_owner == null ? _host._state != HostState.Ready || _host._stopRequested : !_owner.Entered)
+                    return false;
+                if (!_host.TryResolve(typeof(T), out var provider) || (!provider.Ready && provider != _owner))
                     return false;
 
                 plugin = (T)(object)provider.Plugin;
@@ -111,9 +113,7 @@ namespace ObFramework.Core.Plugins
             if (_byType.TryGetValue(contract, out provider!))
                 return true;
 
-            // A plugin can be resolved through a contract interface it implements (for example
-            // IFrameClock). This is a linear check over the explicitly supplied plugin array, not an
-            // assembly scan, and the first plugin in construction order wins.
+            // Unclassified interfaces retain the established first-provider behavior.
             foreach (var descriptor in _plugins)
             {
                 if (contract.IsInstanceOfType(descriptor.Plugin))
@@ -125,6 +125,17 @@ namespace ObFramework.Core.Plugins
 
             provider = null!;
             return false;
+        }
+
+        private void RegisterContract(Type contract, PluginDescriptor owner)
+        {
+            if (!contract.IsInterface || !contract.IsInstanceOfType(owner.Plugin))
+                throw new InvalidOperationException($"Invalid plugin contract {contract} on {owner.Plugin.GetType()}.");
+            foreach (var candidate in _plugins)
+                if (candidate != owner && contract.IsInstanceOfType(candidate.Plugin))
+                    throw new InvalidOperationException(
+                        $"Ambiguous plugin contract {contract.FullName}: {owner.Plugin.GetType()} and {candidate.Plugin.GetType()}.");
+            _byType[contract] = owner;
         }
 
         private async Task StartCoreAsync(CancellationToken ct)
@@ -140,6 +151,14 @@ namespace ObFramework.Core.Plugins
                         throw new InvalidOperationException($"Duplicate plugin {descriptor.Plugin.GetType().FullName}.");
 
                     descriptor.Context = new PluginContext(this, descriptor);
+                }
+
+                foreach (var descriptor in _plugins)
+                {
+                    if (descriptor.Plugin is IFrameClock)
+                        RegisterContract(typeof(IFrameClock), descriptor);
+                    if (descriptor.Plugin is IPluginWithContract provider)
+                        RegisterContract(provider.Contract, descriptor);
                 }
 
                 foreach (var descriptor in _plugins)

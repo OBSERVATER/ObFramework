@@ -1,7 +1,8 @@
+using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Adapter.Unity.Core;
-using ObFramework.Core;
-using ObFramework.Integrated.Clock;
+using ObFramework.Core.Plugins;
+using ObFramework.Generated;
 
 namespace Game.Bootstrap
 {
@@ -11,9 +12,9 @@ namespace Game.Bootstrap
 
         protected override PluginApplication CreateApplication() => new GameApplication(ConfigurePlugins());
 
-        protected sealed override IPlugin[] CreatePlugins() => GeneratedPluginRegistry.CreatePlugins(UnityPluginIniLoader.Load());
+        private static IPlugin[] ConfigurePlugins() => GeneratedPluginRegistry.CreatePlugins(UnityPluginIniLoader.Load());
 
-        public override Task StartGameAsync()
+        public override Task StartGameAsync(CancellationToken cancellationToken = default)
         {
             // Open the initial window or load the first gameplay scene here.
             return Task.CompletedTask;

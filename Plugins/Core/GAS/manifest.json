@@ -5,10 +5,11 @@
   "version": "1.0.0",
   "payloadType": "SourceCode",
   "engine": "Any",
-  "entryType": "ObFramework.Integrated.GAS.GASPlugin",
+  "entryType": "ObFramework.Plugins.GAS.GASPlugin",
   "assembly": "",
   "dependencies": [
-    "obf.clock"
+    "obf.clock",
+    "obf.config"
   ],
   "loadOrder": 40,
   "required": false,

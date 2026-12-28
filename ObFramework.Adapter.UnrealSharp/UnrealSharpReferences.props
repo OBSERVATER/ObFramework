@@ -1,0 +1,27 @@
+<Project>
+    <PropertyGroup Condition="'$(UnrealSharpPluginDir)' != ''">
+        <UnrealSharpManagedDirectory>$([MSBuild]::NormalizePath('$(UnrealSharpPluginDir)', 'Binaries', 'Managed'))</UnrealSharpManagedDirectory>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(PackUnrealSharpSources)' != 'true'">
+        <_UnrealSharpRuntimeAssembly Include="UnrealSharp;UnrealSharp.Binds;UnrealSharp.Core;UnrealSharp.Log;UnrealSharp.Plugins;UnrealSharp.StaticVars" />
+        <_UnrealSharpCompilerAssembly Include="Newtonsoft.Json;UnrealSharp.GlueGenerator;UnrealSharp.SourceGenerators" />
+        <Reference Include="@(_UnrealSharpRuntimeAssembly)">
+            <HintPath>$(UnrealSharpManagedDirectory)/$(TargetFramework)/%(Identity).dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Analyzer Include="@(_UnrealSharpCompilerAssembly->'$(UnrealSharpManagedDirectory)/netstandard2.0/%(Identity).dll')" />
+    </ItemGroup>
+
+    <Target Name="ValidateUnrealSharpReferences" BeforeTargets="ResolveAssemblyReferences"
+            Condition="'$(PackUnrealSharpSources)' != 'true'">
+        <Error Condition="'$(UnrealSharpPluginDir)' == ''"
+               Text="Set UnrealSharpPluginDir to the UnrealSharp plugin directory for the target Unreal Engine 5.8 project." />
+        <ItemGroup>
+            <_UnrealSharpRequiredFile Include="@(_UnrealSharpRuntimeAssembly->'$(UnrealSharpManagedDirectory)/$(TargetFramework)/%(Identity).dll')" />
+            <_UnrealSharpRequiredFile Include="@(_UnrealSharpCompilerAssembly->'$(UnrealSharpManagedDirectory)/netstandard2.0/%(Identity).dll')" />
+        </ItemGroup>
+        <Error Condition="!Exists('%(_UnrealSharpRequiredFile.Identity)')"
+               Text="UnrealSharp build input '%(_UnrealSharpRequiredFile.Identity)' is missing. Build the target project's UnrealSharp plugin before building this project." />
+    </Target>
+</Project>

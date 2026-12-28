@@ -1,6 +1,6 @@
-using ObFramework.Plugins.Core.GAS.Attributes.Core;
+using ObFramework.Plugins.GAS.Attributes.Core;
 
-namespace ObFramework.Plugins.Core.GAS.Attributes.Creational
+namespace ObFramework.Plugins.GAS.Attributes.Creational
 {
     public ref struct FormulaBuilderDouble
     {

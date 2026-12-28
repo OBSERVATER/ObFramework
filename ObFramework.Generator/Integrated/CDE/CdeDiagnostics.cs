@@ -28,7 +28,7 @@ namespace ObFramework.Generator.Integrated.CDE
         public static readonly DiagnosticDescriptor ViewNotAUIView = Error(
             "OBF101",
             "View must derive from AUIView",
-            "'{0}' does not derive from ObFramework.Integrated.UI.AUIView; CDE attributes are only supported on engine-neutral business Views");
+            "'{0}' does not derive from ObFramework.Plugins.UI.AUIView; CDE attributes are only supported on engine-neutral business Views");
 
         public static readonly DiagnosticDescriptor ViewNested = Error(
             "OBF102",

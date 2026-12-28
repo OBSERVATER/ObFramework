@@ -5,19 +5,18 @@ using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using ObFramework.Core.Frame;
 using ObFramework.Core.Plugins;
-using ObFramework.Integrated.Config;
-using ObFramework.Plugins.Core.Clock;
-using ObFramework.Plugins.Core.GAS.Attributes.Core;
-using ObFramework.Plugins.Core.GAS.Config;
-using ObFramework.Plugins.Core.GAS.GameplayEffect.Components;
-using Effect = ObFramework.Plugins.Core.GAS.GameplayEffect.GameplayEffect;
-using Ability = ObFramework.Plugins.Core.GAS.GameplayAbility.GameplayAbility;
+using ObFramework.Plugins.Config;
+using ObFramework.Plugins.GAS.Attributes.Core;
+using ObFramework.Plugins.GAS.Config;
+using ObFramework.Plugins.GAS.GameplayEffect.Components;
+using Effect = ObFramework.Plugins.GAS.GameplayEffect.GameplayEffect;
+using Ability = ObFramework.Plugins.GAS.GameplayAbility.GameplayAbility;
 
-namespace ObFramework.Plugins.Core.GAS
+namespace ObFramework.Plugins.GAS
 {
     public sealed class GASPlugin : IPlugin, ILogicTickable
     {
-        private ClockPlugin? _clock;
+        private IFrameClock? _clock;
 
         private readonly List<AbilitySystem?> _systems = new();
 
@@ -28,10 +27,10 @@ namespace ObFramework.Plugins.Core.GAS
         {
             ct.ThrowIfCancellationRequested();
 
-            var config = plugins.Get<ConfigPlugin>();
+            var config = plugins.Get<IConfigService>();
             _library.Load(config.Get<EffectConfig>(), config.Get<AbilityConfig>());
 
-            _clock = plugins.Get<ClockPlugin>();
+            _clock = plugins.Get<IFrameClock>();
             _clock.RegisterTickable(this);
 
             return Task.CompletedTask;

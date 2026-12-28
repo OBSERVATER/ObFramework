@@ -19,7 +19,7 @@
                                       EditorDeploy/** is excluded so no Editor-only source is
                                       compiled into the runtime assembly.
       * -p:ObfBuildEditorTools=true — a build-only guard that compiles the deployable UnityEditor
-                                      glue sources (EditorDeploy/*.cs) against the local Unity
+                                      glue sources (EditorDeploy/**/*.cs) against the local Unity
                                       2022.3 DLLs. It never ships (IsPackable=false) and must be
                                       built into a separate ArtifactsPath when the shared artifacts
                                       layout is used, so its outputs/intermediates do not mix with
@@ -41,7 +41,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Framework\ObFramework.csproj" />
-      <ProjectReference Include="..\Plugins\Core\ObFramework.Plugins.Core.csproj" />
+        <InternalsVisibleTo Include="ObFramework.Plugins.Unity" />
     </ItemGroup>
 
     <ItemGroup>
@@ -57,7 +57,6 @@
 
     <ItemGroup>
       <Compile Remove="EditorDeploy/**/*.cs" />
-      <Compile Remove="Integrations/**/*.cs" />
       <Folder Include="Asset\" />
     </ItemGroup>
 
@@ -65,8 +64,7 @@
          adapter sources are compiled by the default mode above; both modes share the same source
          tree, which is the point of merging the former ObFramework.Adapter.Unity.Editor project. -->
     <ItemGroup Condition="'$(ObfBuildEditorTools)' == 'true'">
-        <ProjectReference Include="..\ObFramework.Editor.Core\ObFramework.Editor.Core.csproj" />
-        <Compile Include="EditorDeploy/*.cs" />
+        <Compile Include="EditorDeploy/**/*.cs" />
         <Reference Include="UnityEngine.IMGUIModule">
             <HintPath>$(UnityEditorDataRoot)\UnityEngine\UnityEngine.IMGUIModule.dll</HintPath>
             <Private>false</Private>

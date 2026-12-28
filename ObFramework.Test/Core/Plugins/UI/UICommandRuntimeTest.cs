@@ -1,6 +1,6 @@
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
-using ObFramework.Integrated.UI;
+using ObFramework.Plugins.UI;
 
 namespace ObFramework.Test.Core.UI;
 
@@ -69,7 +69,7 @@ public class UICommandRuntimeTest
 
     private static async Task<PluginHost> StartAsync(TestUIAdapter adapter)
     {
-        var host = new PluginHost(new UIPlugin(adapter, 2));
+        var host = new PluginHost(new TestUIPlugin(adapter, 2));
         await host.StartAsync();
         return host;
     }
@@ -81,7 +81,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
             var command = new CommandView.AsyncCommand(view!);
             var first = command.Execute(CancellationToken.None).AsTask();
@@ -120,7 +120,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var left = await ui.OpenAsync<CommandView>(EUIOpenMode.Multiple);
             var right = await ui.OpenAsync<CommandView>(EUIOpenMode.Multiple);
             Assert.That(left, Is.Not.SameAs(right));
@@ -152,7 +152,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
             view!.CanRun = false;
             var sync = new CommandView.SyncCommand(view);
@@ -186,7 +186,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
             var sync = new CommandView.SyncCommand(view!);
             view!.Fail = true;
@@ -222,7 +222,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
             var command = new CommandView.AsyncCommand(view!);
             var run = command.Execute(CancellationToken.None).AsTask();
@@ -247,7 +247,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
             var command = new CommandView.AsyncCommand(view!, cancelOnClose: false);
             var run = command.Execute(CancellationToken.None).AsTask();
@@ -280,7 +280,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
             var notifications = 0;
             view!.CommandStateChanged += name =>
@@ -315,7 +315,7 @@ public class UICommandRuntimeTest
         var host = await StartAsync(adapter);
         try
         {
-            var ui = host.Context.Get<UIPlugin>();
+            var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
             var closed = false;
             view!.CommandStateChanged += name =>

@@ -1,6 +1,6 @@
 using System;
 
-namespace ObFramework.Plugins.Core.GAS.Attributes.Core
+namespace ObFramework.Plugins.GAS.Attributes.Core
 {
     public readonly struct FormulaDouble : IFormula<double>
     {

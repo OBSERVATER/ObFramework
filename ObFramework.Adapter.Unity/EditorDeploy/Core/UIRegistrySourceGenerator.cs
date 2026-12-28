@@ -9,7 +9,7 @@ namespace ObFramework.Editor.Core
     /// Emits the replaceable static Unity UI registration source from the setup.json snapshot and
     /// the explicit View/VC pairs found in the Unity project.
     /// <para>
-    /// The emitted <c>RegisterAll(&lt;adapter&gt;)</c> only calls the Unity adapter's explicit
+    /// The emitted <c>RegisterAll(&lt;adapter&gt;)</c> only calls the registry's explicit
     /// <c>Register&lt;TView, TWindow&gt;(resourceKey)</c> API. Resource keys are engine asset
     /// addresses: a per-entry override wins, then a setup.json override, then
     /// <c>resourceKeyFormat</c> with <c>{view}</c> replaced by the View type name. The development
@@ -75,7 +75,7 @@ namespace ObFramework.Editor.Core
                 diagnostics.Add(new EditorDiagnostic(
                     EditorDiagnosticSeverity.Error,
                     EditorDiagnosticCodes.InvalidRegistryEntry,
-                    "'" + input.AdapterTypeName + "' is not a valid fully qualified Unity UI adapter type name.",
+                    "'" + input.AdapterTypeName + "' is not a valid fully qualified registration target type name.",
                     "AdapterTypeName"));
             }
 
@@ -236,7 +236,7 @@ namespace ObFramework.Editor.Core
             builder.AppendLine("// ------------------------------------------------------------------------------");
             builder.AppendLine("// OBF UI 2.0 static UI registry generated from setup.json by the Unity Editor tooling.");
             builder.AppendLine("// Replaceable file: rerun Tools/OBF/UI/Generate UI Registry instead of editing it.");
-            builder.AppendLine("// Registrations are explicit adapter calls; the game runtime never reads setup.json.");
+            builder.AppendLine("// Registrations are explicit registry calls; the game runtime never reads setup.json.");
             builder.AppendLine("// ------------------------------------------------------------------------------");
             if (hasNamespace)
             {
@@ -247,7 +247,7 @@ namespace ObFramework.Editor.Core
             builder.Append(classIndent).AppendLine("/// <summary>Explicit Unity View-to-window-to-resource registrations generated from setup.json.</summary>");
             builder.Append(classIndent).Append("public static class ").Append(className).AppendLine();
             builder.Append(classIndent).AppendLine("{");
-            builder.Append(memberIndent).AppendLine("/// <summary>Registers every generated UI View with the Unity UI adapter. Call once during application startup.</summary>");
+            builder.Append(memberIndent).AppendLine("/// <summary>Registers every generated UI View with the UI plugin registry. Call once during application startup.</summary>");
             builder.Append(memberIndent).Append("public static void ").Append(methodName).Append("(global::")
                 .Append(adapterTypeName).AppendLine(" adapter)");
             builder.Append(memberIndent).AppendLine("{");

@@ -1,6 +1,8 @@
 using ObFramework.Adapter.Godot.Core;
-using ObFramework.Core;
+using ObFramework.Core.Plugins;
 using ObFramework.Generated;
+
+using ObFrameworkGame;
 
 namespace Game.Bootstrap
 {

@@ -17,4 +17,8 @@
 	  <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
 	</ItemGroup>
 
+    <!-- Compiled into each engine analyzer alongside its native binding implementation. -->
+    <ItemGroup>
+        <Compile Remove="Binding/**/*.cs" />
+    </ItemGroup>
 </Project>

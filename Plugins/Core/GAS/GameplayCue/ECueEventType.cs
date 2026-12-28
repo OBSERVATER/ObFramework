@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Plugins.Core.GAS.GameplayCue
+﻿namespace ObFramework.Plugins.GAS.GameplayCue
 {
     public enum ECueEventType
     {

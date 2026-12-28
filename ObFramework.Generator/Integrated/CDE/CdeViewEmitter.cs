@@ -575,8 +575,8 @@ namespace ObFramework.Generator.Integrated.CDE
                 .Append(model.CommandName)
                 .Append(" : ")
                 .Append(model.IsAsync
-                    ? "global::ObFramework.Integrated.UI.AUIAsyncCommand"
-                    : "global::ObFramework.Integrated.UI.AUICommand")
+                    ? "global::ObFramework.Plugins.UI.AUIAsyncCommand"
+                    : "global::ObFramework.Plugins.UI.AUICommand")
                 .AppendLine();
             builder.Append(indent).AppendLine("{");
             builder.Append(inner).Append("private readonly ").Append(_viewTypeName).AppendLine(" _view;");

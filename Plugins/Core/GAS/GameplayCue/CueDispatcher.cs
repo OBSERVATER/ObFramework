@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
+using Tag = ObFramework.Plugins.GAS.GameplayTag.GameplayTag;
 
-namespace ObFramework.Plugins.Core.GAS.GameplayCue
+namespace ObFramework.Plugins.GAS.GameplayCue
 {
     public sealed class CueDispatcher
     {

@@ -1,7 +1,7 @@
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
-using ObFramework.Integrated.UI;
-using ObFramework.Plugins.Core.Shared.Resource;
+using ObFramework.Plugins.UI;
+using ObFramework.Plugins.Resource;
 using ObFramework.Test.Core.UI;
 
 namespace ObFramework.Test.Core.Plugins;
@@ -20,9 +20,9 @@ public class UIPluginTest
     public async Task SingleMultipleStackAndCacheKeepTheirExistingBehavior()
     {
         var adapter = new TestUIAdapter().Map<FirstView>();
-        var host = new PluginHost(new UIPlugin(adapter, 1));
+        var host = new PluginHost(new TestUIPlugin(adapter, 1));
         await host.StartAsync();
-        var ui = host.Context.Get<UIPlugin>();
+        var ui = host.Context.Get<AUIPlugin>();
 
         var first = await ui.OpenAsync<FirstView>();
         Assert.That(first, Is.Not.Null);
@@ -52,26 +52,41 @@ public class UIPluginTest
         await Assert.ThrowsAsync<ObjectDisposedException>(async () => await ui.OpenAsync<FirstView>());
     }
 
+    private sealed class OwnedUIPlugin : AUIPlugin
+    {
+        public TestUIAdapter Adapter { get; private set; } = null!;
+        public bool Stopped { get; private set; }
+
+        protected override IUIAdapter CreateAdapter(IPluginContext plugins)
+            => Adapter = new TestUIAdapter(plugins.Get<IResourceService>()).Map<FirstView>().Map<SecondView>();
+
+        protected override Task ShutdownAdapterAsync(IUIAdapter adapter)
+        {
+            using var handle = Adapter.Assets!.LoadAsset<ResourceConfigPluginTest.Payload>("root-stop");
+            Stopped = true;
+            return Task.CompletedTask;
+        }
+    }
+
+    [TestCase("0")]
+    [TestCase("-1")]
+    [TestCase("abc")]
+    public void InvalidCapacityIsRejectedBeforeStartup(string value)
+    {
+        var plugin = new OwnedUIPlugin();
+        Assert.Throws<FormatException>(() => plugin.Configure(new Dictionary<string, string> { ["CacheCapacity"] = value }));
+    }
+
     [Test]
     public async Task UIUsesTheSharedResourcePluginAndStopsWhileResourcesAreAvailable()
     {
         var assetsAdapter = new ResourceConfigPluginTest.AssetAdapter();
-        TestUIAdapter? adapter = null;
-        var rootStopped = false;
-        var plugin = new UIPlugin(assets =>
-        {
-            adapter = (TestUIAdapter)new TestUIAdapter(assets).Map<FirstView>().Map<SecondView>();
-            return adapter;
-        }, shutdown: ui =>
-        {
-            using var handle = ((TestUIAdapter)ui).Assets!.LoadAsset<ResourceConfigPluginTest.Payload>("root-stop");
-            rootStopped = true;
-            return Task.CompletedTask;
-        });
-        var host = new PluginHost(plugin, ResourcePlugin.Create(assetsAdapter));
+        var plugin = new OwnedUIPlugin();
+        var host = new PluginHost(new TestResourcePlugin(assetsAdapter), plugin);
         await host.StartAsync();
-        Assert.That(adapter!.Assets, Is.SameAs(host.Context.Get<ResourcePlugin>()));
-        var ui = host.Context.Get<UIPlugin>();
+        var adapter = plugin.Adapter;
+        Assert.That(adapter.Assets, Is.SameAs(host.Context.Get<IResourceService>()));
+        var ui = host.Context.Get<AUIPlugin>();
 
         var cached = await ui.OpenAsync<FirstView>();
         ui.Close(cached!);
@@ -80,7 +95,7 @@ public class UIPluginTest
         Assert.That(adapter.ReleasedCount, Is.EqualTo(2));
         Assert.That(adapter.Disposals, Is.EqualTo(1));
         Assert.That(assetsAdapter.Released, Is.EquivalentTo(new[] { 1, 2, 3 }));
-        Assert.That(rootStopped, Is.True);
+        Assert.That(plugin.Stopped, Is.True);
         Assert.That(assetsAdapter.Disposals, Is.Zero);
     }
 
@@ -88,30 +103,26 @@ public class UIPluginTest
     public async Task UIShutdownContinuesAfterReleaseErrors()
     {
         var adapter = new TestUIAdapter { FailRelease = true }.Map<FirstView>().Map<SecondView>();
-        var rootStopped = false;
-        var host = new PluginHost(new UIPlugin(adapter, shutdown: _ =>
-        {
-            rootStopped = true;
-            return Task.CompletedTask;
-        }));
+        var plugin = new TestUIPlugin(adapter);
+        var host = new PluginHost(plugin);
         await host.StartAsync();
-        var ui = host.Context.Get<UIPlugin>();
+        var ui = host.Context.Get<AUIPlugin>();
         var cached = await ui.OpenAsync<FirstView>();
         ui.Close(cached!);
         await ui.OpenAsync<SecondView>();
         var error = await Assert.ThrowsAsync<AggregateException>(async () => await host.StopAsync());
         Assert.That(error!.Flatten().InnerExceptions.Count, Is.EqualTo(2));
         Assert.That(adapter.ReleasedCount, Is.EqualTo(2));
-        Assert.That(rootStopped, Is.True);
+        Assert.That(plugin.Stopped, Is.True);
     }
 
     [Test]
     public async Task ShutdownWaitsForPendingWindowAndReleasesItsLateResult()
     {
         var adapter = new TestUIAdapter { Block = true }.Map<FirstView>();
-        var host = new PluginHost(new UIPlugin(adapter));
+        var host = new PluginHost(new TestUIPlugin(adapter));
         await host.StartAsync();
-        var open = host.Context.Get<UIPlugin>().OpenAsync<FirstView>();
+        var open = host.Context.Get<AUIPlugin>().OpenAsync<FirstView>();
         await adapter.Entered.Task;
         var stop = host.StopAsync();
         Assert.That(stop.IsCompleted, Is.False);

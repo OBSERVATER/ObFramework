@@ -1,8 +1,8 @@
 ﻿using System;
-using Effect = ObFramework.Plugins.Core.GAS.GameplayEffect.GameplayEffect;
-using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
+using Effect = ObFramework.Plugins.GAS.GameplayEffect.GameplayEffect;
+using Tag = ObFramework.Plugins.GAS.GameplayTag.GameplayTag;
 
-namespace ObFramework.Plugins.Core.GAS.GameplayAbility
+namespace ObFramework.Plugins.GAS.GameplayAbility
 {
     /// <summary>
     /// 技能定义

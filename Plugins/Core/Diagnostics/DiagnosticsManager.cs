@@ -4,7 +4,7 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 
-namespace ObFramework.Integrated.Diagnostics
+namespace ObFramework.Plugins.Diagnostics
 {
     internal sealed class DiagnosticsManager
     {

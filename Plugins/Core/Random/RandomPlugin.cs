@@ -5,9 +5,9 @@ using System.Threading.Tasks;
 using ObFramework.Core.Plugins;
 using ObFramework.Integrated.Random;
 
-namespace ObFramework.Plugins.Core.Random
+namespace ObFramework.Plugins.Random
 {
-    public class RandomPlugin : IPlugin
+    public class RandomPlugin : IPlugin, IPluginCanConfig
     {
         private IRandomSource _source;
         private int _seed;
@@ -21,6 +21,21 @@ namespace ObFramework.Plugins.Core.Random
             _source = source;
             _seed = source.Seed;
         }
+        private int? _configuredSeed;
+
+        public void Configure(IReadOnlyDictionary<string, string> content)
+        {
+            if (content == null) throw new ArgumentNullException(nameof(content));
+            if (!content.TryGetValue("RandomSeed", out var value)) return;
+            if (string.Equals(value, "Auto", StringComparison.OrdinalIgnoreCase))
+                _configuredSeed = null;
+            else if (int.TryParse(value, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var seed))
+                _configuredSeed = seed;
+            else
+                throw new FormatException("obf.random RandomSeed must be Auto or a 32-bit integer.");
+        }
+
         public int Seed => _seed;
         /// <summary>Creates a fresh stream from an explicit seed and ordered numeric keys.
         /// With no keys, starts directly at the supplied seed.</summary>
@@ -29,7 +44,10 @@ namespace ObFramework.Plugins.Core.Random
 
         public Task InitAsync(IPluginContext plugins, CancellationToken ct)
         {
-            var source = plugins.GetService<IRandomSource>();
+            ct.ThrowIfCancellationRequested();
+            var source = _configuredSeed.HasValue
+                ? new SystemRandomSource(_configuredSeed.Value)
+                : plugins.GetService<IRandomSource>();
             if (source != null)
             {
                 _source = source;

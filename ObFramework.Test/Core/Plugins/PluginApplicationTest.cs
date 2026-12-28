@@ -1,7 +1,7 @@
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
 using ObFramework.Extension;
-using ObFramework.Plugins.Core.Clock;
+using ObFramework.Plugins.Clock;
 
 namespace ObFramework.Test.Core.Plugins;
 

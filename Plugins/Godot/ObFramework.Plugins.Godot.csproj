@@ -4,6 +4,9 @@
     <Description>Godot plugin entry points for ObFramework (UI, Resource) built on ObFramework.Adapter.Godot.</Description>
     <PackageTags>ObFramework;Plugins;Godot</PackageTags>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- Generate Godot script bindings for AUIWindow, but leave the game entry point to the host. -->
+    <GodotProjectDir>$(MSBuildProjectDirectory)\</GodotProjectDir>
+    <GodotDisabledSourceGenerators>GodotPluginsInitializer</GodotDisabledSourceGenerators>
     <Nullable>enable</Nullable>
     <LangVersion>9</LangVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -14,6 +17,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="GodotSharp" Version="4.7.2" PrivateAssets="all" />
+    <PackageReference Include="Godot.SourceGenerators" Version="4.7.2" PrivateAssets="all" />
     <!-- Shipped inside this package's lib folder; never a NuGet dependency. GodotSharp comes from the engine. -->
     <ProjectReference Include="..\..\ObFramework.Adapter.Godot\ObFramework.Adapter.Godot.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\Core\ObFramework.Plugins.Core.csproj" />

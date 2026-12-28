@@ -7,59 +7,12 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <UETargetType Condition="'$(UETargetType)' == ''">Editor</UETargetType>
         <DefineConstants Condition="'$(UETargetType)' == 'Editor'">$(DefineConstants);WITH_EDITOR</DefineConstants>
-        <NuspecFile>Packaging/ObFramework.Adapter.UnrealSharp.nuspec</NuspecFile>
-        <NuspecBasePath>$(MSBuildProjectDirectory)</NuspecBasePath>
+        <EnableDefaultCompileItems Condition="'$(PackUnrealSharpSources)' == 'true'">false</EnableDefaultCompileItems>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(PackUnrealSharpSources)' == 'true'">
-        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-        <NuspecFile>Packaging/ObFramework.Adapter.UnrealSharp.Sources.nuspec</NuspecFile>
-    </PropertyGroup>
-
-    <PropertyGroup Condition="'$(UnrealSharpPluginDir)' != ''">
-        <UnrealSharpManagedDirectory>$([MSBuild]::NormalizePath('$(UnrealSharpPluginDir)', 'Binaries', 'Managed'))</UnrealSharpManagedDirectory>
-    </PropertyGroup>
+    <Import Project="UnrealSharpReferences.props" />
 
     <ItemGroup>
         <ProjectReference Include="../Framework/ObFramework.csproj" />
-        <ProjectReference Include="../Plugins/Core/ObFramework.Plugins.Core.csproj" />
-        <ProjectReference Include="../ObFramework.Generator.UnrealSharp/ObFramework.Generator.UnrealSharp.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
-        <ProjectReference Include="../ObFramework.Generator/ObFramework.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     </ItemGroup>
-
-    <ItemGroup Condition="'$(PackUnrealSharpSources)' != 'true'">
-        <_UnrealSharpRuntimeAssembly Include="UnrealSharp;UnrealSharp.Binds;UnrealSharp.Core;UnrealSharp.Log;UnrealSharp.Plugins;UnrealSharp.StaticVars" />
-        <_UnrealSharpCompilerAssembly Include="Newtonsoft.Json;UnrealSharp.GlueGenerator;UnrealSharp.SourceGenerators" />
-        <Reference Include="@(_UnrealSharpRuntimeAssembly)">
-            <HintPath>$(UnrealSharpManagedDirectory)/$(TargetFramework)/%(Identity).dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Analyzer Include="@(_UnrealSharpCompilerAssembly->'$(UnrealSharpManagedDirectory)/netstandard2.0/%(Identity).dll')" />
-    </ItemGroup>
-
-    <Target Name="ValidateUnrealSharpReferences" BeforeTargets="ResolveAssemblyReferences"
-            Condition="'$(PackUnrealSharpSources)' != 'true'">
-        <Error Condition="'$(UnrealSharpPluginDir)' == ''"
-               Text="Set UnrealSharpPluginDir to the UnrealSharp plugin directory for the target Unreal Engine 5.8 project." />
-        <ItemGroup>
-            <_UnrealSharpRequiredFile Include="@(_UnrealSharpRuntimeAssembly->'$(UnrealSharpManagedDirectory)/$(TargetFramework)/%(Identity).dll')" />
-            <_UnrealSharpRequiredFile Include="@(_UnrealSharpCompilerAssembly->'$(UnrealSharpManagedDirectory)/netstandard2.0/%(Identity).dll')" />
-        </ItemGroup>
-        <Error Condition="!Exists('%(_UnrealSharpRequiredFile.Identity)')"
-               Text="UnrealSharp build input '%(_UnrealSharpRequiredFile.Identity)' is missing. Build the target project's UnrealSharp plugin before building this adapter." />
-    </Target>
-
-    <!-- NuGet reads the nuspec to calculate package output paths before running GenerateNuspec. -->
-    <Target Name="SetUnrealSharpNuspecProperties" BeforeTargets="_GetOutputItemsFromPack;GenerateNuspec">
-        <MSBuild Projects="../Framework/ObFramework.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="_ObFrameworkRuntimeOutput" />
-        </MSBuild>
-        <MSBuild Projects="../ObFramework.Generator.UnrealSharp/ObFramework.Generator.UnrealSharp.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)"><Output TaskParameter="TargetOutputs" ItemName="_UnrealGenerator" /></MSBuild>
-        <MSBuild Projects="../ObFramework.Generator/ObFramework.Generator.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
-            <Output TaskParameter="TargetOutputs" ItemName="_ObFrameworkGeneratorOutput" />
-        </MSBuild>
-        <PropertyGroup>
-            <NuspecProperties>version=$(PackageVersion);adapterDll=$(TargetPath);adapterDeps=$(ProjectDepsFilePath);runtimeDeps=@(_ObFrameworkRuntimeOutput->'%(RootDir)%(Directory)%(Filename).deps.json');generatorDll=@(_ObFrameworkGeneratorOutput);unrealGeneratorDll=@(_UnrealGenerator)</NuspecProperties>
-        </PropertyGroup>
-    </Target>
 </Project>

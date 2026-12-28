@@ -73,7 +73,7 @@ public class UnityTestScaffoldTest
         var launcherSource = File.ReadAllText(launcher);
         Assert.That(launcherSource, Does.Contain("new GameApplication(ConfigurePlugins())"));
         Assert.That(launcherSource, Does.Contain("IPlugin[] ConfigurePlugins()"));
-        Assert.That(launcherSource, Does.Contain("new ClockPlugin(1f / 30f)"));
+        Assert.That(launcherSource, Does.Contain("GeneratedPluginRegistry.CreatePlugins(UnityPluginIniLoader.Load())"));
         Assert.That(File.ReadAllText(prefab), Does.Contain("m_Name: Popup"));
         Assert.That(File.ReadAllText(prefab), Does.Not.Contain("m_ActionsAsset"));
         Assert.That(File.ReadAllText(meta), Does.Contain("guid:"));

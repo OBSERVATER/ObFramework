@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Plugins.Core.GAS.GameplayAbility
+﻿namespace ObFramework.Plugins.GAS.GameplayAbility
 {
     /// <summary>
     /// 正在执行的技能

@@ -10,7 +10,6 @@ public sealed class PluginRuntimeIntegrationTests
     private sealed class FakeCorePlugin : IPlugin
     {
         private readonly List<string> _log;
-        public bool Registered { get; private set; }
 
         public FakeCorePlugin(List<string> log) => _log = log;
 
@@ -30,7 +29,6 @@ public sealed class PluginRuntimeIntegrationTests
     private sealed class FakeConfigurablePlugin : IPlugin, IPluginCanConfig
     {
         private readonly List<string> _log;
-        public bool Registered { get; private set; }
         public string MinLevel { get; private set; } = "Info";
         public int MaxRetry { get; private set; } = 3;
 
@@ -100,12 +98,11 @@ public sealed class PluginRuntimeIntegrationTests
 
         var host = new PluginHost(plugins.ToArray());
         await host.StartAsync(CancellationToken.None);
-        await host.StopAsync();
-
         Assert.That(core, Is.Not.Null);
-        Assert.That(core!.Registered, Is.True);
+        Assert.That(host.Context.Get<FakeCorePlugin>(), Is.SameAs(core));
         Assert.That(diag, Is.Not.Null);
-        Assert.That(diag!.Registered, Is.True);
+        Assert.That(host.Context.Get<FakeConfigurablePlugin>(), Is.SameAs(diag));
+        await host.StopAsync();
         Assert.That(diag.MinLevel, Is.EqualTo("Error"));
         Assert.That(diag.MaxRetry, Is.EqualTo(9));
         Assert.That(log, Is.EqualTo(new[]

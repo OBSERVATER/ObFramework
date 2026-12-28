@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "payloadType": "SourceCode",
   "engine": "Any",
-  "entryType": "ObFramework.Integrated.Config.ConfigPlugin",
+  "entryType": "ObFramework.Plugins.Config.ConfigPlugin",
   "assembly": "",
   "dependencies": [],
   "loadOrder": 35,

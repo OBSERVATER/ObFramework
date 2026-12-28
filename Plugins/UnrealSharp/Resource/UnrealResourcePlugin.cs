@@ -1,13 +1,10 @@
-using ObFramework.Adapter.UnrealSharp.Resource;
-using ObFramework.Plugins.Core.Shared.Resource;
+using ObFramework.Core.Plugins;
+using ObFramework.Plugins.Resource;
 
 namespace ObFramework.Plugins.UnrealSharp.Resource
 {
-    /// <summary>UnrealSharp resource plugin entry point; the native backend comes from the adapter.</summary>
-    public sealed class UnrealResourcePlugin : ResourcePlugin
+    public sealed class UnrealResourcePlugin : AResourcePlugin
     {
-        public UnrealResourcePlugin() : base(UnrealResourceBackend.Create())
-        {
-        }
+        protected override void ConfigureBackend(IPluginContext plugins) => UseAdapter(new UnrealAssetAdapter());
     }
 }

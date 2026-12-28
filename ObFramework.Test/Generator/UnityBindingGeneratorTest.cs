@@ -12,14 +12,15 @@ namespace ObFramework.Test.Generator;
 [TestFixture]
 public class UnityBindingGeneratorTest
 {
-    private const string BehaviorSource = """
+    internal const string BehaviorSource = """
         using System;
         using System.Reflection;
         using System.Threading.Tasks;
         using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
+        using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
         using UnityEngine;
 
         namespace UnityBindingSample
@@ -235,8 +236,9 @@ public class UnityBindingGeneratorTest
     private const string HandWrittenCommandSource = """
         using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
+        using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
         using UnityEngine;
 
         namespace UnityBindingManualSample
@@ -299,8 +301,9 @@ public class UnityBindingGeneratorTest
         using System.Threading.Tasks;
         using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
+        using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
         using UnityEngine;
 
         namespace UnityBindingValueSample
@@ -489,8 +492,9 @@ public class UnityBindingGeneratorTest
         using System;
         using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
+        using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
         using UnityEngine;
 
         namespace UnityBindingCanExecuteSample
@@ -598,8 +602,9 @@ public class UnityBindingGeneratorTest
     private const string PlainArchitectureCommandSource = """
         using ObFramework.Integrated.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
+        using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
-        using ObFramework.Integrated.UI;
+        using ObFramework.Plugins.UI;
         using UnityEngine;
 
         namespace UnityBindingRejectSample

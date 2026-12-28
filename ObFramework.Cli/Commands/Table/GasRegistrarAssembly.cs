@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Newtonsoft.Json.Linq;
 using ObFramework.Cli.Commands.Config;
-using ObFramework.Plugins.Core.GAS.Config;
+using ObFramework.Plugins.GAS.Config;
 
 namespace ObFramework.Cli.Commands.Table;
 

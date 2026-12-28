@@ -1,7 +1,7 @@
 ﻿using System;
-using Tag = ObFramework.Plugins.Core.GAS.GameplayTag.GameplayTag;
+using Tag = ObFramework.Plugins.GAS.GameplayTag.GameplayTag;
 
-namespace ObFramework.Plugins.Core.GAS.GameplayEffect.Components
+namespace ObFramework.Plugins.GAS.GameplayEffect.Components
 {
     public sealed class TagComponent : AEffectComponent
     {

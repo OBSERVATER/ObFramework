@@ -37,6 +37,8 @@
                       LogicalName="ObFramework.Cli.LubanTemplates/cs-newtonsoft-json/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\UnityDeployPlan\deploy-manifest.json"
                       LogicalName="ObFramework.Cli.UnityDeployPlan/deploy-manifest.json" />
+    <EmbeddedResource Include="../ObFramework.Adapter.Godot/EditorDeploy/plugin.cfg;../ObFramework.Adapter.Godot/EditorDeploy/ObfGodotEditor.cs;../ObFramework.Adapter.Godot/EditorDeploy/obf-ui.example.json"
+                      LogicalName="ObFramework.Cli.GodotEditorDeploy/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\ObFramework.Adapter.Unity\EditorDeploy\**\*"
                       LogicalName="ObFramework.Cli.UnityEditorDeploy/%(RecursiveDir)%(Filename)%(Extension)"
                       WithCulture="false" />
@@ -72,7 +74,7 @@
     <EmbeddedResource Include="Resources/UnrealBootstrap/ObFrameworkLauncher.cs.txt" LogicalName="ObFramework.Cli.UnrealBootstrap/ObFrameworkLauncher.cs" WithCulture="false" />
     <EmbeddedResource Include="Resources/UnrealBootstrap/ObFramework.Adapter.UnrealSharp.csproj.txt"
                       LogicalName="ObFramework.Cli.UnrealBootstrap/ObFramework.Adapter.UnrealSharp.csproj" WithCulture="false" />
-    <EmbeddedResource Include="../ObFramework.Adapter.Unity/Integrations/Addressables/*" LogicalName="ObFramework.Cli.Addressables/%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../Plugins/Unity/Integrations/Addressables/*" LogicalName="ObFramework.Cli.Addressables/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Resources/GasStarter/*" LogicalName="GasStarter/%(Filename)%(Extension)" />
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute"><_Parameter1>ObFramework.Test</_Parameter1></AssemblyAttribute>
   </ItemGroup>

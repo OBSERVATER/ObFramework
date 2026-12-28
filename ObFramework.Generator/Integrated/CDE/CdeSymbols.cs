@@ -13,11 +13,11 @@ namespace ObFramework.Generator.Integrated.CDE
     /// </summary>
     internal static class CdeSymbols
     {
-        internal const string ObservablePropertyAttribute = "ObFramework.Integrated.UI.ObservablePropertyAttribute";
-        internal const string RelayCommandAttribute = "ObFramework.Integrated.UI.RelayCommandAttribute";
-        internal const string NotifyCanExecuteChangedForAttribute = "ObFramework.Integrated.UI.NotifyCanExecuteChangedForAttribute";
-        internal const string NotifyPropertyChangedForAttribute = "ObFramework.Integrated.UI.NotifyPropertyChangedForAttribute";
-        internal const string AUIViewMetadataName = "ObFramework.Integrated.UI.AUIView";
+        internal const string ObservablePropertyAttribute = "ObFramework.Plugins.UI.ObservablePropertyAttribute";
+        internal const string RelayCommandAttribute = "ObFramework.Plugins.UI.RelayCommandAttribute";
+        internal const string NotifyCanExecuteChangedForAttribute = "ObFramework.Plugins.UI.NotifyCanExecuteChangedForAttribute";
+        internal const string NotifyPropertyChangedForAttribute = "ObFramework.Plugins.UI.NotifyPropertyChangedForAttribute";
+        internal const string AUIViewMetadataName = "ObFramework.Plugins.UI.AUIView";
         internal const string CancellationTokenMetadataName = "System.Threading.CancellationToken";
 
         /// <summary>Fully qualified type names, including nullable reference annotations, for generated code.</summary>
@@ -159,7 +159,7 @@ namespace ObFramework.Generator.Integrated.CDE
 
         /// <summary>
         /// Derives the generated PascalCase property name from a private field name. The rule is
-        /// shared with the Unity binding generator through <see cref="CdeSourceRules"/>
+        /// shared with all engine binding generators through <see cref="CdeSourceRules"/>
         /// so both generators agree on the same declaration (leading underscores and a legacy 'm_'
         /// prefix are trimmed, including nested cases such as 'm__state' -> 'State').
         /// </summary>
@@ -171,7 +171,7 @@ namespace ObFramework.Generator.Integrated.CDE
         /// <summary>
         /// Derives the nested command type name from the relay method name; a trailing 'Async'
         /// suffix is dropped before appending 'Command' (Submit/SubmitAsync -> SubmitCommand).
-        /// The rule is shared with the Unity binding generator through
+        /// The rule is shared with all engine binding generators through
         /// <see cref="CdeSourceRules"/>.
         /// </summary>
         internal static string GetGeneratedCommandName(IMethodSymbol method)

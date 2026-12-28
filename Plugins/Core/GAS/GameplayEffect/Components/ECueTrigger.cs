@@ -1,4 +1,4 @@
-﻿namespace ObFramework.Plugins.Core.GAS.GameplayEffect.Components
+﻿namespace ObFramework.Plugins.GAS.GameplayEffect.Components
 {
     public enum ECueTrigger
     {
