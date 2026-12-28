@@ -9,5 +9,9 @@ namespace ObFrameworkBootstrap;
 [UClass]
 public partial class AObFrameworkLauncher : AGameLauncher
 {
-     protected override PluginApplication CreateApplication() => new GameApplication(GeneratedPluginRegistry.CreatePlugins(UnrealPluginIniLoader.Load()));
+    protected override PluginApplication CreateApplication()
+    {
+        var config = UnrealSharp.Engine.Paths.ConvertRelativePathToFull(UnrealSharp.Engine.Paths.ProjectConfigDir(), "");
+        return new GameApplication(GeneratedPluginRegistry.CreatePlugins(UnrealPluginIniLoader.Load(config)));
+    }
 }

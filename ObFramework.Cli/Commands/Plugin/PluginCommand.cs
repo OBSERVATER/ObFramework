@@ -10,12 +10,16 @@ namespace ObFramework.Cli.Commands.Plugin;
 public sealed class PluginCommandSettings : CommandSettings
 {
     [CommandArgument(0, "[action]")]
-    [Description("Action: list, add, remove, enable, disable, sync")]
+    [Description("Action: list, add, remove, enable, disable, sync, config")]
     public string Action { get; init; } = "list";
 
     [CommandArgument(1, "[target]")]
-    [Description("Plugin id (enable/disable/remove) or source directory/.zip path (add)")]
+    [Description("Plugin id (enable/disable/remove) or source path (add) or list/get/set/reset (config)")]
     public string? Target { get; init; }
+
+    [CommandArgument(2, "[arguments]")]
+    [Description("config list [id], get <id> <key>, set <id> <key> <value>, reset <id> [key]")]
+    public string[] Arguments { get; init; } = Array.Empty<string>();
 
     [CommandOption("--disabled")]
     [Description("Install external plugin in disabled state (add only)")]
@@ -36,15 +40,19 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
     {
         var ctx = PluginContext.Resolve(settings.Project);
 
+        if (settings.Arguments.Length != 0 && !settings.Action.Equals("config", StringComparison.OrdinalIgnoreCase))
+            return Fail("Unexpected plugin arguments.");
+
         return settings.Action.ToLowerInvariant() switch
         {
             "list" => RunList(ctx, settings.All),
             "enable" => Toggle(ctx, settings.Target, enable: true),
             "disable" => Toggle(ctx, settings.Target, enable: false),
+            "config" => PluginConfig.Run(ctx, settings.Target, settings.Arguments),
             "sync" => RunSync(ctx),
             "add" => RunAdd(ctx, settings.Target, settings.Disabled),
             "remove" => RunRemove(ctx, settings.Target),
-            _ => Fail($"Unknown action '{settings.Action}'. Use: list, enable, disable, sync.")
+            _ => Fail($"Unknown action '{settings.Action}'. Use: list, add, remove, enable, disable, sync, config.")
         };
     }
 
@@ -123,6 +131,7 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
                 return Fail($"Cannot enable '{target.Manifest.Id}': enable dependencies first [{string.Join(", ", missing)}].");
         }
 
+        PluginConfig.ValidateExisting(ctx, items);
         if (target.IsBuiltin)
         {
             ctx.SetBuiltinEnabled(target.Manifest.Id, enable);
@@ -139,7 +148,7 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
         return RunSync(ctx);
     }
 
-    private static int RunSync(PluginContext ctx)
+    internal static int RunSync(PluginContext ctx)
     {
         var items = PluginCatalog.Scan(ctx, includeIncompatible: false);
         var orderedEnabled = PluginGraph.SortEnabled(items);

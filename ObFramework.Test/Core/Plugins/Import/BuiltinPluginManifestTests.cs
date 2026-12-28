@@ -202,6 +202,83 @@ public sealed class BuiltinPluginManifestTests
         Assert.That(registry, Does.Contain("missing.Add(\"obf.dependent -> obf.dep\");"));
     }
 
+    [TestCase(EEngineKind.Unity, "obf.ui", "CacheCapacity", "32")]
+    [TestCase(EEngineKind.Godot, "obf.diagnostics", "MinLevel", "Warning")]
+    [TestCase(EEngineKind.UnrealSharp, "obf.save", "Storage", "Platform")]
+    [TestCase(EEngineKind.Godot, "obf.clock", "TickInterval", "0.025")]
+    [TestCase(EEngineKind.Unity, "obf.random", "RandomSeed", "-123")]
+    public void ConfigEditsSurviveSyncAndResetOnlyDeclaredValues(EEngineKind engine, string id, string key, string value)
+    {
+        var ctx = CreateProject(engine);
+        var fallback = PluginCatalog.Scan(ctx).Single(x => x.Manifest.Id == id).Manifest.DefaultConfigs[key];
+        PluginConfig.Run(ctx, "list", [id]);
+        PluginConfig.Run(ctx, "get", [id, key]);
+        Assert.That(File.Exists(ctx.PluginsIniPath), Is.False);
+        PluginConfig.Run(ctx, "set", [id.ToUpperInvariant(), key.ToLowerInvariant(), value]);
+        File.AppendAllText(ctx.PluginsIniPath, "\nConfig.Extra=owned\n");
+        PluginCommand.RunSync(ctx);
+        Assert.That(PluginConfig.Read(ctx)!.GetConfig(id)[key], Is.EqualTo(value));
+        Assert.That(File.ReadAllText(ctx.GeneratedRegistryPath), Does.Contain($"runtime.Configure(\"{id}\""));
+        PluginConfig.Run(ctx, "reset", [id, key]);
+        Assert.That(PluginConfig.Read(ctx)!.GetConfig(id)[key], Is.EqualTo(fallback));
+        Assert.That(File.ReadAllText(ctx.PluginsIniPath), Does.Contain("Config.Extra=owned"));
+    }
+
+    [TestCase("obf.clock", "TickInterval", "NaN")]
+    [TestCase("obf.clock", "TickInterval", "1e80")]
+    [TestCase("obf.save", "Storage", "Cloud")]
+    [TestCase("obf.save", "Version", "-1")]
+    [TestCase("obf.save", "Directory", "a\nEnabled=false")]
+    [TestCase("obf.ui", "CacheCapacity", "0")]
+    [TestCase("obf.random", "RandomSeed", "2147483648")]
+    [TestCase("obf.diagnostics", "MinLevel", "Info")]
+    public void InvalidEditsLeaveGeneratedFilesUntouched(string id, string key, string invalid)
+    {
+        var ctx = CreateProject(EEngineKind.Unity);
+        PluginCommand.RunSync(ctx);
+        var ini = File.ReadAllText(ctx.PluginsIniPath);
+        Assert.Throws<FormatException>(() => PluginConfig.Run(ctx, "set", [id, key, invalid]));
+        Assert.That(File.ReadAllText(ctx.PluginsIniPath), Is.EqualTo(ini));
+    }
+
+    [Test]
+    public void ConfigRespectsEngineAndDisabledStateAndRepairsInvalidIni()
+    {
+        var ctx = CreateProject(EEngineKind.UnrealSharp);
+        Assert.Throws<ArgumentException>(() => PluginConfig.Run(ctx, "list", ["obf.ui"]));
+        Assert.Throws<ArgumentException>(() => PluginConfig.Run(ctx, "set", ["obf.save", "Typo", "1"]));
+        PluginCommand.Toggle(ctx, "obf.save", false);
+        PluginConfig.Run(ctx, "set", ["obf.save", "Directory", "Game Saves"]);
+        Assert.That(PluginConfig.Read(ctx)!.IsEnabled("obf.save"), Is.False);
+        File.WriteAllText(ctx.PluginsIniPath, File.ReadAllText(ctx.PluginsIniPath).Replace("Config.Version=1", "Config.Version=0"));
+        Assert.Throws<FormatException>(() => PluginCommand.RunSync(ctx));
+        Assert.Throws<FormatException>(() => PluginCommand.Toggle(ctx, "obf.save", true));
+        PluginConfig.Run(ctx, "reset", ["obf.save"]);
+        var ini = PluginConfig.Read(ctx)!;
+        Assert.That(ini.IsEnabled("obf.save"), Is.False);
+        Assert.That(ini.GetConfig("obf.save")["Directory"], Is.EqualTo("Saves"));
+        Assert.That(ini.GetConfig("obf.save")["Version"], Is.EqualTo("1"));
+    }
+
+    [Test]
+    public void ExternalConfigRulesValidateDefaultsAndPreserveFreeText()
+    {
+        const string json = """
+            {"id":"game.custom","entryType":"Game.Custom",
+             "defaultConfigs":{"Count":"3","Label":"Game"},
+             "configRules":{"count":"positive-int"}}
+            """;
+        var ctx = CreateProject(EEngineKind.Godot);
+        var dir = Directory.CreateDirectory(Path.Combine(ctx.ActivePluginsDir, "game.custom"));
+        File.WriteAllText(Path.Combine(dir.FullName, "manifest.json"), json);
+        PluginConfig.Run(ctx, "set", ["game.custom", "Label", "My Game"]);
+        Assert.That(PluginConfig.Read(ctx)!.GetConfig("game.custom")["Label"], Is.EqualTo("My Game"));
+        Assert.Throws<FormatException>(() => PluginConfig.Run(ctx, "set", ["game.custom", "Count", "0"]));
+        Assert.Throws<FormatException>(() => PluginCatalog.ParseManifest(json.Replace("3", "0"), "bad default"));
+        Assert.Throws<FormatException>(() => PluginCatalog.ParseManifest(json.Replace("positive-int", "invalid"), "bad rule"));
+        Assert.Throws<FormatException>(() => PluginCatalog.ParseManifest(json.Replace("count", "unknown"), "missing key"));
+    }
+
     private PluginContext CreateProject(EEngineKind engine)
     {
         if (engine == EEngineKind.Unity)

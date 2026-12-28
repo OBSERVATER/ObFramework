@@ -133,7 +133,7 @@ namespace ObFramework.Cli.Commands.Init
                 Console.Error.WriteLine("Init: cancelled.");
                 return 1;
             }
-            catch (Exception ex) when (ex is SetupConfigException or DeploymentException or IOException
+            catch (Exception ex) when (ex is FormatException or SetupConfigException or DeploymentException or IOException
                 or UnauthorizedAccessException or HttpRequestException or InvalidOperationException
                 or ArgumentException or System.Text.Json.JsonException or System.Xml.XmlException or System.ComponentModel.Win32Exception)
             {

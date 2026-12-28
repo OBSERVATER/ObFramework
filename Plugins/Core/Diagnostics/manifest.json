@@ -15,5 +15,11 @@
     "MaxFileCount": "10",
     "OutputDirPath": "Logs",
     "MinLevel": "Debug"
+  },
+  "configRules": {
+    "MaxFileSizeMB": "positive-int",
+    "MaxFileCount": "positive-int",
+    "OutputDirPath": "path",
+    "MinLevel": "one-of:Verbose|Debug|Information|Warning|Error|Fatal|0|1|2|3|4|5"
   }
 }

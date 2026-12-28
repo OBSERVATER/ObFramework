@@ -12,5 +12,8 @@
   "required": false,
   "defaultConfigs": {
     "RandomSeed": "Auto"
+  },
+  "configRules": {
+    "RandomSeed": "auto-or-int"
   }
 }

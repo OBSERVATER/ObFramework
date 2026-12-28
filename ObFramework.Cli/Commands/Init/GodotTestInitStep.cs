@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using ObFramework.Cli.Commands.Plugin;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Cli.Commands.Init;
@@ -21,7 +22,10 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
         ManagedTestScaffold.WriteText(Path.Combine(context.Root, "Tests/.gdignore"), "");
 
         foreach (var (path, document) in projects)
+        {
             ConfigureProject(path, document, context.SkipPackages);
+            PluginMsBuildIntegrator.EnsureImport(path, Path.Combine(context.Root, ".obf", PluginMsBuildIntegrator.PropsFileName));
+        }
 
         if (projects.Length == 0)
             Console.WriteLine("Init: when you add a Godot C# project, rerun init to connect the shared sources and exclude the tests from its build.");
@@ -60,7 +64,7 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
         var items = new XElement(ns + "ItemGroup", new XAttribute("Label", Label),
             new XElement(ns + "Compile", new XAttribute("Remove", "Tests/Game.Core/**/*.cs;Tests/Game.Core.Tests/**/*.cs")));
         if (!hasRuntime && !installRuntime)
-            items.Add(new XElement(ns + "Compile", new XAttribute("Remove", ManagedTestScaffold.BusinessDirectoryName + "/**/*.cs")));
+            items.Add(new XElement(ns + "Compile", new XAttribute("Remove", ManagedTestScaffold.BusinessDirectoryName + "/**/*.cs;ObFramework/Generated/GeneratedPluginRegistry.g.cs")));
         if (installRuntime)
         {
             // ObFramework.Plugins.Core comes transitively from ObFramework.Godot.

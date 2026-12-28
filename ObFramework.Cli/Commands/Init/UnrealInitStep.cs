@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 using NuGet.Versioning;
+using ObFramework.Cli.Commands.Plugin;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Cli.Commands.Init;
@@ -15,6 +16,8 @@ internal sealed class UnrealInitStep : IPipelineStep<InitContext>
     // The original CLI launcher contained the application inline. Only upgrade that exact starter.
     private const string OriginalLauncherHash = "5CE24F3E241146DDBD2C954615151CC31B0F262D93660B82189AD84F9CDAD320";
 
+    private const string PreviousRegistryLauncherHash = "0511F69631572590B03D790CC06D252B1B85C6DBE149C504EEF0FAEB832A3CC4";
+
     public StepResult Execute(ref InitContext context)
     {
         context.CancellationToken.ThrowIfCancellationRequested();
@@ -22,6 +25,7 @@ internal sealed class UnrealInitStep : IPipelineStep<InitContext>
         if (context.SkipPackages)
         {
             var target = project.FindManagedProject(context) ?? project.DefaultManagedProject;
+            if (File.Exists(target)) ImportPlugins(context, target);
             context.Source ??= ReadProjectFeed(target);
             var tests = CreateTestScaffold(context, target);
             tests.InstallBusinessSource();
@@ -40,6 +44,7 @@ internal sealed class UnrealInitStep : IPipelineStep<InitContext>
         UnrealAdapterProject.Install(context, project.AdapterDirectory, csproj, adapterVersion);
         AddPackageReference(csproj, adapterVersion, explicitVersion: true, context.Source);
         scaffold.InstallBusinessSource();
+        ImportPlugins(context, csproj);
         InstallLauncher(Path.GetDirectoryName(csproj)!);
         project.BuildManagedProjects(context);
 
@@ -152,12 +157,15 @@ internal sealed class UnrealInitStep : IPipelineStep<InitContext>
         return group;
     }
 
+    private static void ImportPlugins(InitContext context, string csproj) =>
+        PluginMsBuildIntegrator.EnsureImport(csproj, Path.Combine(context.Root, ".obf", PluginMsBuildIntegrator.PropsFileName));
+
     private static void InstallLauncher(string managedProjectDir)
     {
         var path = Path.Combine(managedProjectDir, LauncherName);
         var replace = File.Exists(path);
         if (replace && Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            File.ReadAllText(path).ReplaceLineEndings("\n").TrimEnd()))) != OriginalLauncherHash)
+            File.ReadAllText(path).ReplaceLineEndings("\n").TrimEnd()))) is not (OriginalLauncherHash or PreviousRegistryLauncherHash))
             return;
 
         using var source = typeof(UnrealInitStep).Assembly.GetManifestResourceStream("ObFramework.Cli.UnrealBootstrap/" + LauncherName)

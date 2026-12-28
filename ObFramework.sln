@@ -19,8 +19,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ObFramework.Generator.Godot
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ObFramework.Generator.UnrealSharp", "ObFramework.Generator.UnrealSharp\ObFramework.Generator.UnrealSharp.csproj", "{EB489882-236C-4830-A52F-0550128637D2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ObFramework.Editor.Core", "ObFramework.Editor.Core\ObFramework.Editor.Core.csproj", "{F0B9AC90-7A1D-4EB1-ABEC-A3A9AC1B5C02}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ObFramework.Cli", "ObFramework.Cli\ObFramework.Cli.csproj", "{A7320AB0-32B7-48E6-BD0E-8351E076A5CA}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ObFramework.Test", "ObFramework.Test\ObFramework.Test.csproj", "{12F71B7A-2B67-4E1F-903F-42BA3F9F55A4}"
@@ -63,10 +61,6 @@ Global
 		{EB489882-236C-4830-A52F-0550128637D2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EB489882-236C-4830-A52F-0550128637D2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EB489882-236C-4830-A52F-0550128637D2}.Release|Any CPU.Build.0 = Release|Any CPU
-		{F0B9AC90-7A1D-4EB1-ABEC-A3A9AC1B5C02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{F0B9AC90-7A1D-4EB1-ABEC-A3A9AC1B5C02}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{F0B9AC90-7A1D-4EB1-ABEC-A3A9AC1B5C02}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{F0B9AC90-7A1D-4EB1-ABEC-A3A9AC1B5C02}.Release|Any CPU.Build.0 = Release|Any CPU
 		{A7320AB0-32B7-48E6-BD0E-8351E076A5CA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{A7320AB0-32B7-48E6-BD0E-8351E076A5CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A7320AB0-32B7-48E6-BD0E-8351E076A5CA}.Release|Any CPU.ActiveCfg = Release|Any CPU

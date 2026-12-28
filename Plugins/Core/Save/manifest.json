@@ -14,5 +14,10 @@
     "Version": "1",
     "Directory": "Saves",
     "Storage": "File"
+  },
+  "configRules": {
+    "Version": "positive-int",
+    "Directory": "path",
+    "Storage": "one-of:File|Platform"
   }
 }

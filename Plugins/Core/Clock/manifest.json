@@ -12,5 +12,8 @@
   "required": true,
   "defaultConfigs": {
     "TickInterval": "0.0166666667"
+  },
+  "configRules": {
+    "TickInterval": "positive-float"
   }
 }

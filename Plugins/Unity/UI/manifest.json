@@ -12,5 +12,8 @@
   "required": false,
   "defaultConfigs": {
     "CacheCapacity": "10"
+  },
+  "configRules": {
+    "CacheCapacity": "positive-int"
   }
 }

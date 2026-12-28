@@ -1,5 +1,7 @@
 using System.Xml.Linq;
 using ObFramework.Cli.Commands.Init;
+using ObFramework.Cli.Commands.Plugin;
+using ObFramework.Cli.Core;
 using ObFramework.Core;
 using ObFramework.Utility.Enums;
 
@@ -69,6 +71,36 @@ public class ManagedTestScaffoldTest
         Assert.That((string?)document.Descendants("Compile").Single().Attribute("Remove"), Does.Contain("Tests/Game.Core.Tests/**/*.cs"));
         Assert.That(XDocument.Load(At(ManagedTestScaffold.SettingsFile)).Descendants("ObFrameworkPackageVersion").Single().Value,
             Is.EqualTo("[1.2.3]"));
+    }
+
+    [TestCase(EEngineKind.Godot)]
+    [TestCase(EEngineKind.UnrealSharp)]
+    public async Task PluginSettingsSurviveReinitialization(EEngineKind engine)
+    {
+        var unreal = engine == EEngineKind.UnrealSharp;
+        File.WriteAllText(At(unreal ? "Example.uproject" : "project.godot"), "{}");
+        var project = At(unreal ? "Script/ManagedExample/ManagedExample.csproj" : "Example.csproj");
+        Directory.CreateDirectory(Path.GetDirectoryName(project)!);
+        File.WriteAllText(project, unreal ? """<Project Sdk="Microsoft.NET.Sdk" />""" : """<Project Sdk="Godot.NET.Sdk/4.7.2" />""");
+
+        Init(engine, "1.2.3");
+        var ctx = PluginContext.Resolve(_root);
+        Assert.That(File.Exists(ctx.GeneratedRegistryPath), Is.True);
+        Assert.That(PluginConfig.Read(ctx)!.GetConfig("obf.random")["RandomSeed"], Is.EqualTo("Auto"));
+
+        var cli = new CliModule();
+        cli.Initialize();
+        Assert.That(await cli.RunAsync(["plugin", "config", "set", "obf.random", "RandomSeed", "-17", "--project", _root]), Is.Zero);
+        var configured = File.ReadAllText(ctx.PluginsIniPath);
+        Assert.That(configured, Does.Contain("Config.RandomSeed=-17"));
+        Init(engine, "1.2.3");
+        Assert.That(File.ReadAllText(ctx.PluginsIniPath), Is.EqualTo(configured));
+        Assert.That(XDocument.Load(project).Descendants("Import").Count(x =>
+            ((string?)x.Attribute("Project"))?.EndsWith(PluginMsBuildIntegrator.PropsFileName) == true), Is.EqualTo(1));
+        if (unreal)
+            Assert.That(File.ReadAllText(ctx.MsBuildPropsPath), Does.Contain("Generated/GeneratedPluginRegistry.g.cs"));
+        else
+            Assert.That(File.ReadAllText(project), Does.Contain("ObFramework/Generated/GeneratedPluginRegistry.g.cs"));
     }
 
     private void Init(EEngineKind engine, string version, string? source = null, bool skipPackages = true)

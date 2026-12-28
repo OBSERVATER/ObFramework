@@ -93,6 +93,7 @@ public static class PluginCatalog
 
         manifest.Dependencies ??= Array.Empty<string>();
         manifest.DefaultConfigs ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        PluginConfig.ValidateManifest(manifest);
         return manifest;
     }
 

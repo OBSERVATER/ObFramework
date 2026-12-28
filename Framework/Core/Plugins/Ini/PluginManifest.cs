@@ -22,6 +22,7 @@ namespace ObFramework.Core.Plugins.Ini
         /// </summary>
         public bool Required { get; set; }
         public Dictionary<string, string> DefaultConfigs { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> ConfigRules { get; set; } = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
     }
 
 }

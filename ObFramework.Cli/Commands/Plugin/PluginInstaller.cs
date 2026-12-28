@@ -87,6 +87,7 @@ public static class PluginInstaller
         string targetDir = target.DirectoryPath
             ?? throw new InvalidOperationException($"External plugin '{target.Manifest.Id}' has no directory path.");
 
+        PluginConfig.ValidateExisting(ctx, allItems.Where(x => x.IsCompatible && x != target));
         TryDeleteDirectoryWithMeta(targetDir, syncUnityMeta: ctx.Engine == EEngineKind.Unity);
 
         var remaining = PluginCatalog.Scan(ctx, includeIncompatible: false);

@@ -69,6 +69,13 @@ public static class PluginGenerator
         PluginContext ctx,
         IReadOnlyList<PluginItem> compatibleItems,
         IReadOnlyList<PluginItem> orderedEnabled)
+        => GenerateAll(ctx, compatibleItems, orderedEnabled, null);
+
+    internal static void GenerateAll(
+        PluginContext ctx,
+        IReadOnlyList<PluginItem> compatibleItems,
+        IReadOnlyList<PluginItem> orderedEnabled,
+        PluginConfig.Edit? edit)
     {
         foreach (var item in orderedEnabled)
         {
@@ -76,9 +83,9 @@ public static class PluginGenerator
                 PluginDllValidator.ValidateInDirectory(item.DirectoryPath!, item.Manifest);
         }
 
-        var existingIni = File.Exists(ctx.PluginsIniPath) ? new PluginIniRuntime(File.ReadAllText(ctx.PluginsIniPath)) : null;
+        var existingIni = PluginConfig.Read(ctx);
 
-        WriteFile(ctx.PluginsIniPath, BuildIni(compatibleItems, orderedEnabled, existingIni));
+        WriteFile(ctx.PluginsIniPath, BuildIni(compatibleItems, orderedEnabled, existingIni, edit));
         WriteFile(ctx.GeneratedRegistryPath, BuildRegistry(orderedEnabled, compatibleItems));
 
         if (ctx.Engine is EEngineKind.Godot or EEngineKind.UnrealSharp)
@@ -92,6 +99,17 @@ public static class PluginGenerator
         var dllPlugins = orderedEnabled
             .Where(x => x is { IsBuiltin: false, Manifest.PayloadType: EPayloadType.DLL })
             .ToList();
+
+        if (ctx.Engine == EEngineKind.UnrealSharp)
+        {
+            // The game csproj normally lives in Script/Managed<Game>, beside Script/ObFramework.
+            const string sources = "$(MSBuildThisFileDirectory)../Script/ObFramework";
+            foreach (var pattern in new[] { "Generated/GeneratedPluginRegistry.g.cs", "Plugins/**/*.cs" })
+            {
+                sb.AppendLine($"    <Compile Remove=\"{sources}/{pattern}\" />");
+                sb.AppendLine($"    <Compile Include=\"{sources}/{pattern}\" />");
+            }
+        }
 
         if (dllPlugins.Count > 0)
         {
@@ -116,6 +134,13 @@ public static class PluginGenerator
         IReadOnlyList<PluginItem> compatibleItems,
         IReadOnlyList<PluginItem> orderedEnabled,
         PluginIniRuntime? existingIni)
+        => BuildIni(compatibleItems, orderedEnabled, existingIni, null);
+
+    private static string BuildIni(
+        IReadOnlyList<PluginItem> compatibleItems,
+        IReadOnlyList<PluginItem> orderedEnabled,
+        PluginIniRuntime? existingIni,
+        PluginConfig.Edit? edit)
     {
         var sb = new StringBuilder();
 
@@ -134,6 +159,10 @@ public static class PluginGenerator
                 sb.Append("Assembly=").AppendLine(Sanitize(item.Manifest.Id, "Assembly", item.Manifest.Assembly));
 
             var merged = MergeConfig(item.Manifest.DefaultConfigs, existingIni?.GetConfig(item.Manifest.Id));
+            if (edit?.Id == item.Manifest.Id)
+                foreach (var pair in edit.Values)
+                    merged[pair.Key] = pair.Value;
+            PluginConfig.Validate(item.Manifest, merged);
             foreach (var (key, value) in merged.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
             {
                 sb.Append("Config.").Append(key).Append('=').AppendLine(Sanitize(item.Manifest.Id, key, value));

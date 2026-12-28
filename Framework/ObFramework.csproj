@@ -62,8 +62,7 @@
 
   <PropertyGroup><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup>
   <ItemGroup>
-    <None Remove="README.md" />
-    <None Include="README.md" Pack="true" PackagePath="README.md" />
+    <None Update="Packaging/README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 
   <!-- The runtime package carries the core Roslyn generator; engine packages carry their own
