@@ -43,8 +43,11 @@ internal static class UnityProject
             string.Equals((string?)entry.Attribute("id"), id, StringComparison.OrdinalIgnoreCase))?.Attribute("version");
         var runtime = FindVersion("ObFramework");
         var adapter = FindVersion("ObFramework.Unity");
-        if (runtime == null && adapter == null) return null;
-        if (runtime == null || !string.Equals(runtime, adapter, StringComparison.OrdinalIgnoreCase))
+        var legacyAdapter = FindVersion("ObFramework.Adapter.Unity");
+        if (runtime == null && adapter == null && legacyAdapter == null) return null;
+        if (runtime == null || (adapter == null && legacyAdapter == null) ||
+            (adapter != null && !string.Equals(runtime, adapter, StringComparison.OrdinalIgnoreCase)) ||
+            (legacyAdapter != null && !string.Equals(runtime, legacyAdapter, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("The Unity project packages differ. Repair them with ob init --package-version <VERSION>.");
         return runtime;
     }

@@ -29,23 +29,24 @@ public class UpdateTest
             Is.EqualTo(new[] { "0.2.0-preview.10", "0.2.0-preview.2", "0.1.5" }));
     }
 
-    [Test]
-    public void ReadsMatchingPackageVersionsInAnOlderProject()
+    [TestCase("ObFramework.Adapter.Unity")]
+    [TestCase("ObFramework.Unity")]
+    public void ReadsMatchingPackageVersionsInAnOlderProject(string packageId)
     {
         var root = Directory.CreateTempSubdirectory("ob-update-test-");
         try
         {
             Directory.CreateDirectory(Path.Combine(root.FullName, "Assets"));
             var packages = Path.Combine(root.FullName, "Assets", "packages.config");
-            File.WriteAllText(packages, """
+            File.WriteAllText(packages, $"""
                 <packages>
                   <package id="ObFramework" version="0.1.4" />
-                  <package id="ObFramework.Adapter.Unity" version="0.1.4" />
+                  <package id="{packageId}" version="0.1.4" />
                 </packages>
                 """);
 
             Assert.That(UnityProject.FrameworkVersion(root.FullName), Is.EqualTo("0.1.4"));
-            File.WriteAllText(packages, File.ReadAllText(packages).Replace("Adapter.Unity\" version=\"0.1.4", "Adapter.Unity\" version=\"0.2.0"));
+            File.WriteAllText(packages, File.ReadAllText(packages).Replace($"{packageId}\" version=\"0.1.4", $"{packageId}\" version=\"0.2.0"));
             Assert.Throws<InvalidOperationException>(() => UnityProject.FrameworkVersion(root.FullName));
         }
         finally { root.Delete(recursive: true); }
