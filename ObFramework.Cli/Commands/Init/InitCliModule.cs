@@ -24,8 +24,8 @@ namespace ObFramework.Cli.Commands.Init
 
             if (engine == EEngineKind.Godot)
             {
-                builder.Add(new GodotEditorInitStep());
                 builder.Add(new GodotTestInitStep());
+                builder.Add(new GodotEditorInitStep());
             }
             builder.Add(new LubanInstallStep());
             return builder.Build();

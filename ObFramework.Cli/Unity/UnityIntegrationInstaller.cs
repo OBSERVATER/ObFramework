@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 using ObFramework.Cli.Deployment;
 
@@ -36,15 +35,5 @@ internal static class UnityIntegrationInstaller
         installation["skipLubanDownload"] = skipLuban;
         if (version != null) installation["frameworkVersion"] = version;
         UnityProject.SaveObject(path, setup);
-    }
-
-    public static void InstallGuide(string root)
-    {
-        var path = Path.Combine(root, "Assets/ObFramework/README.md");
-        if (File.Exists(path)) return;
-        using var stream = typeof(UnityIntegrationInstaller).Assembly.GetManifestResourceStream("ObFramework.Cli.UnityGuide.md")
-            ?? throw new InvalidOperationException("Unity quick start resource is missing.");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, new StreamReader(stream, Encoding.UTF8).ReadToEnd());
     }
 }

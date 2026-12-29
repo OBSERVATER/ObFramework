@@ -1,4 +1,9 @@
-﻿using System.Diagnostics;
+﻿using System.ComponentModel;
+using System.Diagnostics;
+using ObFramework.Cli.Commands.Init;
+using ObFramework.Cli.Deployment;
+using ObFramework.Cli.Unity;
+using ObFramework.Utility.Enums;
 using Newtonsoft.Json;
 using ObFramework.Editor.Status;
 using ObFramework.Plugins.Communication;
@@ -11,9 +16,14 @@ internal sealed class EditorCommand : AsyncCommand<EditorCommand.Settings>
 {
     internal sealed class Settings : CommandSettings
     {
+        [Description("status (live IPC), list, install, update or uninstall.")]
         [CommandArgument(0, "<action>")] public string Action { get; init; } = "";
         [CommandOption("--project <PATH>")] public string? Project { get; init; }
         [CommandOption("--session <ID>")] public string? Session { get; init; }
+        [Description("Local release ZIP or directory containing versioned ZIP files.")]
+        [CommandOption("--source <PATH>")] public string? Source { get; init; }
+        [Description("Exact editor package version.")]
+        [CommandOption("--version <VERSION>")] public string? Version { get; init; }
         [CommandOption("--json")] public bool Json { get; init; }
     }
 
@@ -33,7 +43,24 @@ internal sealed class EditorCommand : AsyncCommand<EditorCommand.Settings>
 
         try
         {
-            if (settings.Action != "status" ||
+            if (settings.Action is "install" or "update" or "list" or "uninstall")
+            {
+                if (settings.Session != null ||
+                    settings.Action is "list" or "uninstall" && (settings.Source != null || settings.Version != null))
+                    return Error(1, "invalid_arguments");
+                var projectRoot = ResolveProject(settings.Project);
+                if (projectRoot == null) return Error(1, "invalid_arguments");
+                cancellationToken.ThrowIfCancellationRequested();
+                var engine = EngineProject.Resolve(null, projectRoot);
+                if (engine == EEngineKind.Unity && settings.Action != "list")
+                    UnityProject.RequireClosed(projectRoot);
+                var message = EditorPackageInstaller.Run(projectRoot, engine, settings.Action, settings.Version, settings.Source);
+                Console.WriteLine(settings.Json
+                    ? JsonConvert.SerializeObject(new { ok = true, engine = engine.ToString(), message })
+                    : message);
+                return 0;
+            }
+            if (settings.Action != "status" || settings.Source != null || settings.Version != null ||
                 settings.Session != null && !Guid.TryParseExact(settings.Session, "N", out _))
                 return Error(1, "invalid_arguments");
             var root = ResolveProject(settings.Project);
@@ -65,6 +92,7 @@ internal sealed class EditorCommand : AsyncCommand<EditorCommand.Settings>
             return 0;
         }
         catch (OperationCanceledException) { return Error(1, "cancelled"); }
+        catch (Exception ex) when (settings.Action != "status") { return Error(1, ex.Message); }
         catch (ArgumentException) { return Error(1, "invalid_arguments"); }
         catch (Exception) { return Error(4, "invalid_instance"); }
     }

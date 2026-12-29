@@ -122,6 +122,7 @@ namespace ObFramework.Cli.Commands.Init
                     foreach (var check in checks) Console.WriteLine($"[{check.Status}] {check.Id}: {check.Message}");
                     Console.WriteLine("Init: Unity compilation/runtime not verified. Run ob doctor --unity --unity-editor <FILE>, then test your bootstrap scene.");
                     if (checks.Any(x => x.Status == "fail")) return 1;
+                    Console.WriteLine("Unity guide: https://github.com/OBSERVATER/ObFramework.Docs/blob/main/docs/ObFramework.Adapter.Unity/README.md");
                 }
                 if (updateNotice?.IsCompletedSuccessfully == true && updateNotice.Result is { } notice)
                     Console.Error.WriteLine(notice);
@@ -134,7 +135,7 @@ namespace ObFramework.Cli.Commands.Init
                 return 1;
             }
             catch (Exception ex) when (ex is FormatException or SetupConfigException or DeploymentException or IOException
-                or UnauthorizedAccessException or HttpRequestException or InvalidOperationException
+                or InvalidDataException or UnauthorizedAccessException or HttpRequestException or InvalidOperationException
                 or ArgumentException or System.Text.Json.JsonException or System.Xml.XmlException or System.ComponentModel.Win32Exception)
             {
                 Console.Error.WriteLine($"Init: {ex.Message}");

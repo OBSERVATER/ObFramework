@@ -69,8 +69,9 @@ internal static class UnityDoctor
         });
         Check("OBD040", () =>
         {
-            var owned = OwnedDeploymentManifest.TryLoad(Path.Combine(root, DeploymentManifest.DefaultOwnedManifestPath));
-            Require(owned != null, "Editor deployment manifest is missing; run ob init.");
+            if (UnityAnalyzers.ValidatePackages(root)) return;
+            var owned = OwnedDeploymentManifest.TryLoad(Path.Combine(root, DeploymentManifest.AnalyzerManifestPath));
+            Require(owned != null, "Analyzer deployment manifest is missing; run ob init.");
             foreach (var file in owned!.Files)
             {
                 var full = Path.Combine(root, file.Path);

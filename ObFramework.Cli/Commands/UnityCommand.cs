@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ObFramework.Cli.Commands.Config;
 using ObFramework.Cli.Deployment;
+using ObFramework.Cli.Unity;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -11,7 +12,7 @@ namespace ObFramework.Cli.Commands
         internal sealed class Settings : CommandSettings
         {
             [CommandArgument(0, "<ACTION>")]
-            [Description("deploy (install or update) or remove.")]
+            [Description("deploy (install or update) or remove Unity analyzers. Use ob editor for editor packages.")]
             public string Action { get; set; } = "deploy";
 
             [CommandArgument(1, "[PROJECT]")]
@@ -23,7 +24,7 @@ namespace ObFramework.Cli.Commands
             public bool DryRun { get; set; }
 
             [CommandOption("--source <DIR>")]
-            [Description("Deploy from a local EditorDeploy directory instead of the payload embedded in the installed CLI.")]
+            [Description("Deploy from a local source directory instead of the analyzers embedded in the CLI.")]
             public string? Source { get; set; }
 
             [CommandOption("--manifest <FILE>")]
@@ -46,11 +47,17 @@ namespace ObFramework.Cli.Commands
                 var deployer = new UnityEditorDeployer(source, manifest);
                 var options = new DeploymentOptions { DryRun = settings.DryRun };
 
-                var result = action == "deploy"
-                    ? deployer.Deploy(settings.Project, options)
-                    : deployer.Remove(settings.Project, options);
+                var result = action switch
+                {
+                    "remove" => deployer.Remove(settings.Project, options),
+                    _ when settings.Source == null && settings.Manifest == null =>
+                        UnityAnalyzers.Deploy(settings.Project, deployer, options),
+                    _ => deployer.Deploy(settings.Project, options)
+                };
 
                 PrintResult(action, settings.Project, result);
+                if (manifest.ManifestPath == DeploymentManifest.AnalyzerManifestPath)
+                    Console.WriteLine("For Unity editor tools use ob editor install, update or uninstall --project <PATH>.");
                 return 0;
             }
             catch (OperationCanceledException)
@@ -60,6 +67,7 @@ namespace ObFramework.Cli.Commands
             }
             catch (Exception ex) when (
                 ex is DeploymentException ||
+                ex is System.Xml.XmlException ||
                 ex is IOException ||
                 ex is UnauthorizedAccessException ||
                 ex is ArgumentException ||

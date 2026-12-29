@@ -1,8 +1,8 @@
 namespace ObFramework.Cli.Deployment
 {
     /// <summary>
-    /// Files-only Unity Editor deployment: installs, updates and removes the Editor tooling resources
-    /// shipped with the NuGet package into a Unity project. It never launches Unity and never
+    /// Installs, updates and removes Unity assets such as Roslyn analyzers and Addressables
+    /// integration files. It never launches Unity and never
     /// touches user content outside its owned-file manifest.
     /// <para>
     /// Guarantees:
@@ -15,7 +15,7 @@ namespace ObFramework.Cli.Deployment
     /// on the next install so upgrades reflect the current package.</item>
     /// <item>Remove deletes only owned files whose SHA-256 still matches the owned manifest;
     /// modified files, user scripts, Prefabs and setup.json are preserved.</item>
-    /// <item>An absent editor payload produces a clear <see cref="DeploymentException"/> instead of a
+    /// <item>An absent payload produces a clear <see cref="DeploymentException"/> instead of a
     /// silent no-op.</item>
     /// </list>
     /// </para>
@@ -48,9 +48,7 @@ namespace ObFramework.Cli.Deployment
             if (plan.Count == 0)
             {
                 throw new DeploymentException(
-                    $"Unity Editor deployment payload is not present in {_source.Description}. " +
-                    "Build ObFramework.Cli after ObFramework.Adapter.Unity/EditorDeploy contains the Editor tooling " +
-                    "(or pass --source <DIR> with a local payload).");
+                    $"Unity deployment payload is not present in {_source.Description}. Check the plan and source directory.");
             }
 
             // Read every resource up front: lets us fail with one clear diagnostic when the payload is
@@ -66,12 +64,10 @@ namespace ObFramework.Cli.Deployment
             if (planned.All(static file => file.Content == null))
             {
                 throw new DeploymentException(
-                    $"Unity Editor deployment payload is not present in {_source.Description}: " +
-                    "none of the plan source files could be read. Rebuild ObFramework.Cli so the " +
-                    "ObFramework.Adapter.Unity/EditorDeploy resources are embedded.");
+                    $"None of the planned Unity files could be read from {_source.Description}. Check the deployment source.");
             }
 
-            var existingOwned = OwnedDeploymentManifest.TryLoad(ownedFullPath);
+            var existingOwned = LoadOwnership(projectRoot, ownedFullPath, out var legacyRemaining);
             var ownedFiles = existingOwned == null
                 ? new Dictionary<string, OwnedDeploymentFile>(StringComparer.OrdinalIgnoreCase)
                 : existingOwned.Files.ToDictionary(static file => file.Path, StringComparer.OrdinalIgnoreCase);
@@ -205,7 +201,10 @@ namespace ObFramework.Cli.Deployment
             }
 
             if (!dryRun)
-                WriteOwnedManifest(projectRoot, ownedRelativePath, ownedFullPath, deployedFiles);
+            {
+                WriteOwnedManifest(projectRoot, ownedFullPath, deployedFiles, _manifest.Deployment);
+                FinishMigration(projectRoot, legacyRemaining);
+            }
 
             return new DeploymentResult(changes, warnings, dryRun);
         }
@@ -222,7 +221,7 @@ namespace ObFramework.Cli.Deployment
             var changes = new List<DeploymentFileChange>();
             var warnings = new List<string>();
 
-            var owned = OwnedDeploymentManifest.TryLoad(ownedFullPath);
+            var owned = LoadOwnership(projectRoot, ownedFullPath, out var legacyRemaining);
             if (owned == null)
             {
                 warnings.Add(
@@ -269,25 +268,41 @@ namespace ObFramework.Cli.Deployment
 
             if (!dryRun)
             {
-                if (remaining.Count == 0)
-                {
-                    if (File.Exists(ownedFullPath))
-                    {
-                        File.Delete(ownedFullPath);
-                        DeleteEmptyDirectories(projectRoot, Path.GetDirectoryName(ownedFullPath));
-                    }
-                }
-                else
-                {
-                    // Keep ownership records for files left in place so a later remove can retry.
-                    WriteFile(
-                        ownedFullPath,
-                        DeploymentText.Encode(
-                            OwnedDeploymentManifest.ForFiles(remaining).ToJson() + Environment.NewLine));
-                }
+                WriteOwnedManifest(projectRoot, ownedFullPath, remaining, _manifest.Deployment);
+                FinishMigration(projectRoot, legacyRemaining);
             }
 
             return new DeploymentResult(changes, warnings, dryRun);
+        }
+
+        private OwnedDeploymentManifest? LoadOwnership(string root, string path, out OwnedDeploymentFile[]? legacyRemaining)
+        {
+            legacyRemaining = null;
+            var current = OwnedDeploymentManifest.TryLoad(path);
+            if (_manifest.ManifestPath != DeploymentManifest.AnalyzerManifestPath) return current;
+
+            // Older installs tracked editor scripts and analyzers together. Only import the
+            // explicit analyzer targets, otherwise stale-file cleanup would remove editor tools.
+            var targets = _manifest.Files.Select(file => file.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (current?.Files.Any(file => !targets.Contains(file.Path)) == true)
+                throw new DeploymentException($"Unexpected file in the analyzer ownership manifest '{path}'.");
+
+            var legacy = OwnedDeploymentManifest.TryLoad(Path.Combine(root, DeploymentManifest.DefaultOwnedManifestPath));
+            if (legacy == null || !legacy.Files.Any(file => targets.Contains(file.Path))) return current;
+
+            legacyRemaining = legacy.Files.Where(file => !targets.Contains(file.Path)).ToArray();
+            var migrated = legacy.Files.Where(file => targets.Contains(file.Path));
+            return OwnedDeploymentManifest.ForFiles((current?.Files ?? Array.Empty<OwnedDeploymentFile>())
+                .Concat(migrated).DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase));
+        }
+
+        private static void FinishMigration(string root, OwnedDeploymentFile[]? legacyRemaining)
+        {
+            // Only release legacy ownership after the new manifest is persisted. A retry
+            // after an interrupted migration gives precedence to the new hashes.
+            if (legacyRemaining != null)
+                WriteOwnedManifest(root, Path.Combine(root, DeploymentManifest.DefaultOwnedManifestPath),
+                    legacyRemaining, "unity-editor");
         }
 
         private static string ResolveProjectRoot(string? projectDirectory)
@@ -341,9 +356,9 @@ namespace ObFramework.Cli.Deployment
 
         private static void WriteOwnedManifest(
             string projectRoot,
-            string ownedRelativePath,
             string ownedFullPath,
-            IReadOnlyList<OwnedDeploymentFile> files)
+            IReadOnlyList<OwnedDeploymentFile> files,
+            string deployment)
         {
             if (files.Count == 0)
             {
@@ -356,7 +371,7 @@ namespace ObFramework.Cli.Deployment
                 return;
             }
 
-            var json = OwnedDeploymentManifest.ForFiles(files).ToJson() + Environment.NewLine;
+            var json = OwnedDeploymentManifest.ForFiles(files, deployment).ToJson() + Environment.NewLine;
 
             if (File.Exists(ownedFullPath))
             {

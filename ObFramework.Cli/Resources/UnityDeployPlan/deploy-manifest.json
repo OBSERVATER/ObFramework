@@ -1,15 +1,9 @@
 {
   "schemaVersion": 1,
   "tool": "ob",
-  "deployment": "unity-editor",
-  "manifestPath": "Assets/ObFramework/obf-deploy.json",
-  "targetRoot": "Assets/ObFramework/Editor",
-  "autoDeployResources": true,
-  "exclude": [
-    "deploy-manifest.json",
-    "**/*.md",
-    "docs/**"
-  ],
+  "deployment": "unity-analyzers",
+  "manifestPath": "Assets/ObFramework/obf-analyzers.json",
+  "autoDeployResources": false,
   "files": [
     {
       "source": "Analyzers/ObFramework.Generator.dll",

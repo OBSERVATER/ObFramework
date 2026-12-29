@@ -5,6 +5,8 @@
         <version>$version$</version>
         <authors>ObFramework</authors>
         <description>Source package for ObFramework on UnrealSharp. The UnrealSharp managed project compiles and weaves the adapter and plugin sources; the package also stages the UnrealSharp load order manifests and the Unreal designer generator.</description>
+        <projectUrl>$projectUrl$</projectUrl>
+        <repository type="git" url="$repositoryUrl$" />
         <tags>ObFramework UnrealEngine UnrealSharp</tags>
         <dependencies>
             <group targetFramework="net10.0">

@@ -19,15 +19,8 @@ namespace ObFramework.Cli.Deployment
     }
 
     /// <summary>
-    /// Deployable Unity Editor resources embedded into the CLI assembly.
-    /// <para>
-    /// Packaging choice: the payload is authored once under
-    /// <c>ObFramework.Adapter.Unity/EditorDeploy/**</c> and embedded by ObFramework.Cli.csproj as
-    /// <c>ObFramework.Cli.UnityEditorDeploy/**</c> resources (plus contentFiles in the packed
-    /// CLI package). A NuGet dotnet tool package only guarantees the tool assembly and its
-    /// dependencies are restored, so embedding is what makes <c>ob init</c> work from an
-    /// installed package with no build-machine copy of the adapter folder.
-    /// </para>
+    /// The default resource prefix contains the two Unity Roslyn analyzers and their
+    /// import metadata. Editor packages are installed separately.
     /// </summary>
     public sealed class EmbeddedDeployableFileSource : IDeployableFileSource
     {

@@ -35,11 +35,15 @@ namespace ObFramework.Cli.Deployment
 
         /// <summary>Creates a deterministic owned manifest from the supplied files.</summary>
         public static OwnedDeploymentManifest ForFiles(IEnumerable<OwnedDeploymentFile> files)
+            => ForFiles(files, "unity-editor");
+
+        internal static OwnedDeploymentManifest ForFiles(IEnumerable<OwnedDeploymentFile> files, string deployment)
         {
             ArgumentNullException.ThrowIfNull(files);
 
             return new OwnedDeploymentManifest
             {
+                Deployment = deployment,
                 Files = files
                     .OrderBy(static file => file.Path, StringComparer.OrdinalIgnoreCase)
                     .ToArray(),

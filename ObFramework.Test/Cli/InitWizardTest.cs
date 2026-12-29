@@ -23,6 +23,7 @@ public class InitWizardTest
         try
         {
             File.WriteAllText(Path.Combine(directory.FullName, "project.godot"), "");
+            GodotEditorDeploymentTests.CacheRelease(directory.FullName);
             var options = new InitCommand.Settings { NonInteractive = true, Root = directory.FullName, SkipDownload = true };
             var output = new StringWriter();
             var original = Console.Out;
@@ -36,7 +37,7 @@ public class InitWizardTest
             var addon = Path.Combine(directory.FullName, "addons", "obf");
             Assert.That(File.Exists(Path.Combine(addon, "plugin.cfg")), Is.True);
             var editor = File.ReadAllText(Path.Combine(addon, "ObfGodotEditor.cs"));
-            Assert.That(editor, Does.Contain("ObFramework.Plugins.UI.UIViewRegistry"));
+            Assert.That(editor, Does.EndWith(GodotEditorDeploymentTests.Entry));
             Assert.That(File.Exists(Path.Combine(directory.FullName, "obf-ui.example.json")), Is.True);
         }
         finally { directory.Delete(true); }

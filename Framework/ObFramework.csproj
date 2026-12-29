@@ -61,11 +61,6 @@
     <PackageReference Include="ZString" Version="2.6.0" />
   </ItemGroup>
 
-  <PropertyGroup><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup>
-  <ItemGroup>
-    <None Update="Packaging/README.md" Pack="true" PackagePath="README.md" />
-  </ItemGroup>
-
   <!-- The runtime package carries the core Roslyn generator; engine packages carry their own
        engine generator. The generator project is build-only and must never become a dependency. -->
   <ItemGroup>

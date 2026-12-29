@@ -1,4 +1,5 @@
 using ObFramework.Cli.Deployment;
+using ObFramework.Cli.Unity;
 using ObFramework.Utility.Pipeline;
 
 namespace ObFramework.Cli.Commands.Init
@@ -10,10 +11,13 @@ namespace ObFramework.Cli.Commands.Init
             context.CancellationToken.ThrowIfCancellationRequested();
             var source = EmbeddedDeployableFileSource.CreateDefault();
             var plan = DeploymentManifest.LoadEmbeddedPlan();
-            var result = new UnityEditorDeployer(source, plan).Deploy(context.Root);
-            Console.WriteLine($"Init: Unity Editor {result.Summary}");
+            var result = UnityAnalyzers.Deploy(context.Root, new UnityEditorDeployer(source, plan));
+            Console.WriteLine($"Init: Unity analyzers {result.Summary}");
             foreach (var warning in result.Warnings)
                 Console.WriteLine($"Init: warning: {warning}");
+            var editor = EditorPackageInstaller.Run(context.Root, context.Engine, "init", context.PackageVersion,
+                status: context.SkipPackages ? null : true);
+            Console.WriteLine($"Init: {editor}");
             return StepResult.Continue;
         }
     }

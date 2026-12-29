@@ -18,7 +18,6 @@ internal sealed class UnityPackagesInitStep : IPipelineStep<InitContext>
             UnityProject.ConfigureUpm(context.Root, context.Resources);
         }
         UnityIntegrationInstaller.Install(context.Root, context.Resources);
-        UnityIntegrationInstaller.InstallGuide(context.Root);
         UnityTestScaffold.Install(context.Root, context.PackageVersion);
         var installedVersion = context.SkipPackages
             ? UnityProject.FrameworkVersion(context.Root) ?? context.PackageVersion

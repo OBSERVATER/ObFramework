@@ -7,7 +7,6 @@
     <ItemGroup>
         <ProjectReference Include="../Framework/ObFramework.csproj" />
         <InternalsVisibleTo Include="ObFramework.Plugins.Godot" />
-        <Compile Remove="EditorDeploy/**/*.cs" />
         <BindingAnalyzerProject Include="../ObFramework.Generator/ObFramework.Generator.csproj;../ObFramework.Generator.Godot/ObFramework.Generator.Godot.csproj" />
         <ProjectReference Include="@(BindingAnalyzerProject)" ReferenceOutputAssembly="false" PrivateAssets="all" />
     </ItemGroup>

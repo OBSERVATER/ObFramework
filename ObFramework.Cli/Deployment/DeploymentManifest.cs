@@ -6,17 +6,8 @@ using System.Text.Json.Serialization;
 namespace ObFramework.Cli.Deployment
 {
     /// <summary>
-    /// The deployment plan shipped with the NuGet package: how Editor-only deployable resources are
-    /// mapped into a Unity project.
-    /// <para>
-    /// The plan is data, never a hard coded file list. The default embedded plan
-    /// (<c>Resources/UnityDeployPlan/deploy-manifest.json</c>) uses
-    /// <see cref="AutoDeployResources"/> to deploy every resource found under the embedded payload
-    /// prefix to <c>targetRoot/&lt;resource relative path&gt;</c>, so the Unity Editor payload can
-    /// change without changing code or the plan. Explicit <see cref="Files"/> entries override or
-    /// add individual mappings. A missing resource is reported as a skipped file instead of
-    /// crashing; a completely absent payload produces a clear diagnostic from the deployer.
-    /// </para>
+    /// Maps payloads into a Unity project. The embedded plan installs only Roslyn analyzers
+    /// and import metadata. Explicit custom plans may also auto-map their source files.
     /// </summary>
     public sealed class DeploymentManifest
     {
@@ -25,6 +16,8 @@ namespace ObFramework.Cli.Deployment
 
         /// <summary>Default owned-file manifest path inside the Unity project.</summary>
         public const string DefaultOwnedManifestPath = "Assets/ObFramework/obf-deploy.json";
+
+        internal const string AnalyzerManifestPath = "Assets/ObFramework/obf-analyzers.json";
 
         /// <summary>Default manifest resource name of the embedded plan produced by the csproj.</summary>
         public const string EmbeddedPlanResourceName = "ObFramework.Cli.UnityDeployPlan/deploy-manifest.json";

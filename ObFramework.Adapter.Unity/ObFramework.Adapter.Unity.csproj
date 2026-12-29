@@ -12,33 +12,6 @@
 
     <Import Project="UnityReferences.props" />
 
-    <!--
-      One project, two build modes:
-
-      * default                     — the runtime adapter assembly shipped to Unity through NuGet.
-                                      EditorDeploy/** is excluded so no Editor-only source is
-                                      compiled into the runtime assembly.
-      * -p:ObfBuildEditorTools=true — a build-only guard that compiles the deployable UnityEditor
-                                      glue sources (EditorDeploy/**/*.cs) against the local Unity
-                                      2022.3 DLLs. It never ships (IsPackable=false) and must be
-                                      built into a separate ArtifactsPath when the shared artifacts
-                                      layout is used, so its outputs/intermediates do not mix with
-                                      the runtime build (see build.ps1 / build.sh in the repo root).
-                                      The same sources are deployed into a Unity project by
-                                      `ob init` and imported by
-                                      EditorDeploy/ObFramework.Adapter.Unity.Editor.asmdef.
-
-      Guard limitation: the Unity Editor asmdef compiles this glue against the deployed runtime
-      adapter assembly, so the glue must only use the adapter's public API. The build mode compiles
-      both together, which cannot catch an accidental internal-type dependency; keep the glue thin.
-    -->
-    <PropertyGroup Condition="'$(ObfBuildEditorTools)' == 'true'">
-        <AssemblyName>ObFramework.Adapter.Unity.EditorTools</AssemblyName>
-        <IsPackable>false</IsPackable>
-        <NoWarn>$(NoWarn);MSB3277;MSB3270;CS1701;CS1702</NoWarn>
-        <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
-    </PropertyGroup>
-
     <ItemGroup>
       <ProjectReference Include="..\Framework\ObFramework.csproj" />
         <InternalsVisibleTo Include="ObFramework.Plugins.Unity" />
@@ -56,27 +29,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Compile Remove="EditorDeploy/**/*.cs" />
       <Folder Include="Asset\" />
-    </ItemGroup>
-
-    <!-- Editor-tools compile validation: glue sources + editor-only Unity assemblies. The runtime
-         adapter sources are compiled by the default mode above; both modes share the same source
-         tree, which is the point of merging the former ObFramework.Adapter.Unity.Editor project. -->
-    <ItemGroup Condition="'$(ObfBuildEditorTools)' == 'true'">
-        <Compile Include="EditorDeploy/**/*.cs" />
-        <Reference Include="UnityEngine.IMGUIModule">
-            <HintPath>$(UnityEditorDataRoot)\UnityEngine\UnityEngine.IMGUIModule.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="UnityEngine.JSONSerializeModule">
-            <HintPath>$(UnityEditorDataRoot)\UnityEngine\UnityEngine.JSONSerializeModule.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="UnityEditor">
-            <HintPath>$(UnityEditorDataRoot)\UnityEditor.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
     </ItemGroup>
 
     <ItemGroup>
@@ -89,14 +42,9 @@
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </EmbeddedResource>
     </ItemGroup>
-    <!-- Editor tools and optional integrations are deployed only by the CLI, never imported twice from NuGet contentFiles. -->
 
   <Target Name="ValidateUnityReferencePath" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(UnityEditorDataRoot)/UnityEngine/UnityEngine.CoreModule.dll')"
            Text="Unity reference DLLs were not found at &quot;$(UnityEditorDataRoot)&quot;. Install Unity 2022.3 or newer in a detected location, set UnityEditorsRoot to an installation parent directory, or set UnityEditorPath / UnityEditorDataRoot explicitly. Unity reference DLLs are build-only and are never bundled." />
   </Target>
-  <PropertyGroup><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup>
-  <ItemGroup>
-    <None Remove="../ObFramework.Cli/Resources/UnityGuide.md" />
-  </ItemGroup>
 </Project>

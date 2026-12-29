@@ -33,13 +33,10 @@ internal sealed class DoctorCommand : Command<DoctorCommand.Settings>
                 var editor = settings.UnityEditor ?? Environment.GetEnvironmentVariable("UNITY_EDITOR_PATH");
                 if (editor == null || !File.Exists(editor))
                     throw new InvalidOperationException("Supply --unity-editor <Unity executable> or UNITY_EDITOR_PATH.");
-                Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-                ToolProcess.Run(editor, new[] { "-batchmode", "-nographics", "-projectPath", root,
-                    "-executeMethod", "ObFramework.Adapter.Unity.EditorTools.ObfBatchValidation.Run", "-logFile", log },
-                    root, cancellationToken, TimeSpan.FromMinutes(10));
+                UnityBatchValidator.Run(editor, root, log, cancellationToken);
                 checks.Add(new("OBD900", "pass", $"Unity import and compilation succeeded. Log: {log}"));
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
             { checks.Add(new("OBD900", "fail", ex.Message + $" See Unity log: {log}")); }
         }
         else checks.Add(new("OBD900", "pending", "Unity import/compilation has not been verified; run doctor --unity --unity-editor <FILE>."));

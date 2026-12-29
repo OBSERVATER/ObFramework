@@ -34,17 +34,10 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Templates\*.tpl" LogicalName="%(Filename)%(Extension)" />
-    <Compile Include="../ObFramework.Adapter.Unity/EditorDeploy/ObfEditorStatus.cs" Link="Commands/Editor/ObfEditorStatus.cs" />
-    <EmbeddedResource Include="../ObFramework.Adapter.Unity/EditorDeploy/ObfEditorStatus.cs" LogicalName="ObFramework.Cli.GodotEditorDeploy/ObfEditorStatus.cs" WithCulture="false" />
     <EmbeddedResource Include="Resources\LubanTemplates\cs-newtonsoft-json\*.sbn"
                       LogicalName="ObFramework.Cli.LubanTemplates/cs-newtonsoft-json/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\UnityDeployPlan\deploy-manifest.json"
                       LogicalName="ObFramework.Cli.UnityDeployPlan/deploy-manifest.json" />
-    <EmbeddedResource Include="../ObFramework.Adapter.Godot/EditorDeploy/plugin.cfg;../ObFramework.Adapter.Godot/EditorDeploy/ObfGodotEditor.cs;../ObFramework.Adapter.Godot/EditorDeploy/obf-ui.example.json"
-                      LogicalName="ObFramework.Cli.GodotEditorDeploy/%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="..\ObFramework.Adapter.Unity\EditorDeploy\**\*"
-                      LogicalName="ObFramework.Cli.UnityEditorDeploy/%(RecursiveDir)%(Filename)%(Extension)"
-                      WithCulture="false" />
     <EmbeddedResource Include="..\Plugins\**\manifest.json" WithCulture="false"
                       LogicalName="ObFramework.Cli.BuiltinManifests.%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
