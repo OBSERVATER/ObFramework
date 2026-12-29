@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using ObFramework.Core.Frame;
-using ObFramework.Extension.Integrated;
+using ObFramework.Extension;
 using VContainer;
 
 namespace ObFramework.Core

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Core;
-using ObFramework.Integrated.ViewBinding;
+using ObFramework.Core.ViewBinding;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;

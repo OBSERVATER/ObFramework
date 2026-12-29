@@ -15,7 +15,7 @@ namespace ObFramework.Generator.Binding
 {
     internal static partial class ViewBindingPipeline
     {
-        private const string BindingNamespace = "ObFramework.Integrated.ViewBinding";
+        private const string BindingNamespace = "ObFramework.Core.ViewBinding";
         private const string CoreNamespace = "ObFramework.Core.";
         private static readonly DiagnosticDescriptor InvalidController = Error("OBFV001", "Invalid view controller");
         private static readonly DiagnosticDescriptor InvalidContract = Error("OBFV002", "Invalid view contract");

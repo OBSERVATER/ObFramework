@@ -2,7 +2,6 @@ using System.Text;
 using Newtonsoft.Json;
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
-using ObFramework.Integrated.Config;
 using ObFramework.Plugins.Config;
 using ObFramework.Plugins.Resource;
 

@@ -1,5 +1,5 @@
-[submodule "ai"]
-	path = ai
+[submodule "Docs"]
+	path = Docs
 	url = https://github.com/OBSERVATER/ObFramework.Docs.git
 	branch = main
 [submodule "Packages"]

@@ -68,7 +68,7 @@ public class NativeControlBindingTest
             using ObFramework.Core;
             using ObFramework.Plugins.UI;
             using ObFramework.Plugins.UI.Controls;
-            using ObFramework.Integrated.ViewBinding;
+            using ObFramework.Core.ViewBinding;
             using {{native}};
             namespace {{native}}
             {

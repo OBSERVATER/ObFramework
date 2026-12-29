@@ -1,9 +1,9 @@
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using ObFramework.Integrated.Random;
+using ObFramework.Core.Random;
 
-namespace ObFramework.Test.Integrated.Random;
+namespace ObFramework.Test.Core.Plugins.Random;
 
 // Compile the actual adapter against a stateful Unity API double. Native Unity acceptance
 // remains separate; these tests exercise the adapter's ownership of shared random state.

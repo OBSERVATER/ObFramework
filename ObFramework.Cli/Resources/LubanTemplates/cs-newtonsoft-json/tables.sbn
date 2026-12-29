@@ -26,32 +26,32 @@ public partial class {{__name}}
     }
 }
 
-public sealed class GeneratedConfigCatalog : global::ObFramework.Integrated.Config.ILubanConfigCatalog
+public sealed class GeneratedConfigCatalog : global::ObFramework.Plugins.Config.ILubanConfigCatalog
 {
     public GeneratedConfigCatalog(string resourceRoot = "Config")
     {
         var prefix = string.IsNullOrEmpty(resourceRoot) ? string.Empty : resourceRoot.TrimEnd('/') + "/";
-        Entries = new global::ObFramework.Integrated.Config.ConfigEntry[]
+        Entries = new global::ObFramework.Plugins.Config.ConfigEntry[]
         {
             {{~for table in __tables~}}
-            new global::ObFramework.Integrated.Config.ConfigEntry(
+            new global::ObFramework.Plugins.Config.ConfigEntry(
                 typeof({{table.full_name}}), $"{prefix}{{table.output_data_file}}.json", "{{table.output_data_file}}"),
             {{~end~}}
         };
     }
 
-    public System.Collections.Generic.IReadOnlyList<global::ObFramework.Integrated.Config.ConfigEntry> Entries { get; }
+    public System.Collections.Generic.IReadOnlyList<global::ObFramework.Plugins.Config.ConfigEntry> Entries { get; }
 
     public object CreateTables(System.Func<string, JArray> loader) => new {{__name}}(loader);
 
-    public System.Collections.Generic.IReadOnlyDictionary<System.Type, System.Collections.Generic.IReadOnlyDictionary<int, global::ObFramework.Integrated.Config.IConfig>> CreateConfigMap(object tables)
+    public System.Collections.Generic.IReadOnlyDictionary<System.Type, System.Collections.Generic.IReadOnlyDictionary<int, global::ObFramework.Plugins.Config.IConfig>> CreateConfigMap(object tables)
     {
         var typed = ({{__name}})tables;
-        var map = new System.Collections.Generic.Dictionary<System.Type, System.Collections.Generic.IReadOnlyDictionary<int, global::ObFramework.Integrated.Config.IConfig>>();
+        var map = new System.Collections.Generic.Dictionary<System.Type, System.Collections.Generic.IReadOnlyDictionary<int, global::ObFramework.Plugins.Config.IConfig>>();
         {{~for table in __tables~}}
         {{~if table.is_map_table && table.index_field.name == 'id' && (declaring_type_name table.key_ttype) == 'int' && !table.value_ttype.def_bean.is_value_type~}}
         {
-            var rows = new System.Collections.Generic.Dictionary<int, global::ObFramework.Integrated.Config.IConfig>();
+            var rows = new System.Collections.Generic.Dictionary<int, global::ObFramework.Plugins.Config.IConfig>();
             foreach (var row in typed.{{format_property_name __code_style table.name}}.DataList)
                 rows.Add(row.Id, row);
             map.Add(typeof({{declaring_type_name table.value_ttype}}), rows);
@@ -77,9 +77,9 @@ public sealed class GeneratedConfigCatalog : global::ObFramework.Integrated.Conf
         {{~ end ~}}
         {{~ if !duplicate ~}}
 {{namespace_with_grace_begin bean.namespace_with_top_module}}
-public partial class {{bean.name}} : global::ObFramework.Integrated.Config.IConfig
+public partial class {{bean.name}} : global::ObFramework.Plugins.Config.IConfig
 {
-    int global::ObFramework.Integrated.Config.IConfig.Id => Id;
+    int global::ObFramework.Plugins.Config.IConfig.Id => Id;
 }
 {{namespace_with_grace_end bean.namespace_with_top_module}}
         {{~ end ~}}

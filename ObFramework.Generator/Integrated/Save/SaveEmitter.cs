@@ -11,7 +11,7 @@ namespace ObFramework.Generator.Integrated.Save
         private const string Template =
 @"// auto generated
 using MessagePack;
-using ObFramework.Integrated.Save;
+using ObFramework.Plugins.Save;
 using System;
 
 {{NAMESPACE_BEGIN}}

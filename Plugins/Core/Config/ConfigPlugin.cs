@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using ObFramework.Core.Plugins;
 using ObFramework.Plugins.Resource;
 
-using ObFramework.Integrated.Config;
 
 namespace ObFramework.Plugins.Config
 {

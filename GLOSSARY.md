@@ -1,3 +1,3 @@
 # Business data glossary
 
-Canonical terms are maintained in [ObFramework.Docs](ai/GLOSSARY.md).
+Canonical terms are maintained in [ObFramework.Docs](Docs/GLOSSARY.md).

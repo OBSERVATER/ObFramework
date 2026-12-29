@@ -16,7 +16,7 @@ public class UnityBindingGeneratorTest
         using System;
         using System.Reflection;
         using System.Threading.Tasks;
-        using ObFramework.Integrated.ViewBinding;
+        using ObFramework.Core.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
@@ -234,7 +234,7 @@ public class UnityBindingGeneratorTest
         """;
 
     private const string HandWrittenCommandSource = """
-        using ObFramework.Integrated.ViewBinding;
+        using ObFramework.Core.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
@@ -299,7 +299,7 @@ public class UnityBindingGeneratorTest
     private const string ParameterizedCommandSource = """
         using System;
         using System.Threading.Tasks;
-        using ObFramework.Integrated.ViewBinding;
+        using ObFramework.Core.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
@@ -490,7 +490,7 @@ public class UnityBindingGeneratorTest
 
     private const string ParameterizedCanExecuteSource = """
         using System;
-        using ObFramework.Integrated.ViewBinding;
+        using ObFramework.Core.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;
@@ -600,7 +600,7 @@ public class UnityBindingGeneratorTest
     }
 
     private const string PlainArchitectureCommandSource = """
-        using ObFramework.Integrated.ViewBinding;
+        using ObFramework.Core.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
         using ObFramework.Plugins.Unity.UI;
         using ObFramework.Core;

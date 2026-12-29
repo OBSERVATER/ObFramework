@@ -1,7 +1,7 @@
 ﻿using System;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using ObFramework.Integrated.Config;
+using ObFramework.Plugins.Config;
 
 namespace ObFramework.Plugins.GAS.Config
 {

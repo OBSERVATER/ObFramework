@@ -1,8 +1,7 @@
 using System.Text;
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
-using ObFramework.Extension.Integrated;
-using ObFramework.Integrated.Config;
+using ObFramework.Extension;
 using ObFramework.Plugins.Config;
 using ObFramework.Plugins.Clock;
 using ObFramework.Plugins.GAS;

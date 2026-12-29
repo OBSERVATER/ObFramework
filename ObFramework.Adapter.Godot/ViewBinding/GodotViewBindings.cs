@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using ObFramework.Core;
-using ObFramework.Integrated.ViewBinding;
+using ObFramework.Core.ViewBinding;
 
 namespace ObFramework.Adapter.Godot.ViewBinding
 {

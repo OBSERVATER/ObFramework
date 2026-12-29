@@ -1,6 +1,6 @@
 ﻿using Serilog;
 
-namespace ObFramework.Extension.Integrated
+namespace ObFramework.Plugins.Diagnostics
 {
     public static class DiagnosticsExtension
     {

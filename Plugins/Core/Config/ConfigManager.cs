@@ -7,7 +7,6 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ObFramework.Plugins.Resource;
 
-using ObFramework.Integrated.Config;
 
 namespace ObFramework.Plugins.Config
 {

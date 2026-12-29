@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using ObFramework.Core;
 using ObFramework.Core.Frame;
-using ObFramework.Extension.Integrated;
+using ObFramework.Extension;
 
 namespace ObFramework.Adapter.Godot.ViewBinding
 {

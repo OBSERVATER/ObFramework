@@ -12,14 +12,14 @@ namespace ObFramework.Generator.Integrated.Save
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             var compilation = context.CompilationProvider;
-            var syntax = context.SyntaxProvider.ForAttributeWithMetadataName("ObFramework.Integrated.Save.CanSaveAttribute",
+            var syntax = context.SyntaxProvider.ForAttributeWithMetadataName("ObFramework.Plugins.Save.CanSaveAttribute",
                 // 进一步判断
                 static (node,_) => node is ClassDeclarationSyntax,
                 static (syntaxContext, _) =>
                 {
                     var symbol = syntaxContext.TargetSymbol as INamedTypeSymbol;
                     var saveFieldAttributeSymbol = syntaxContext.SemanticModel.Compilation
-                                .GetTypeByMetadataName("ObFramework.Integrated.Save.SaveFieldAttribute");
+                                .GetTypeByMetadataName("ObFramework.Plugins.Save.SaveFieldAttribute");
                     var members = symbol!.GetMembers().OfType<IFieldSymbol>();
                     var attr = members.Where(x => x.GetAttributes()
                             .Any(y => SymbolEqualityComparer.Default.Equals(y.AttributeClass, saveFieldAttributeSymbol)))

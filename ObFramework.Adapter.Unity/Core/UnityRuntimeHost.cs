@@ -90,7 +90,7 @@ namespace ObFramework.Adapter.Unity.Core
             Application = application;
             application.AddPlatformService<IPlatformLogSink>(Diagnostics.UnityDiagnostics.CreateLogSink());
             application.AddPlatformService<IPlatformPaths>(Diagnostics.UnityDiagnostics.CreatePlatformPaths());
-            application.AddPlatformService<ObFramework.Integrated.Random.IRandomSource>(new Random.UnityRandomSource(System.Environment.TickCount));
+            application.AddPlatformService<ObFramework.Core.Random.IRandomSource>(new Random.UnityRandomSource(System.Environment.TickCount));
             await application.StartAsync(driver, startGame, RequestExit);
             if (!_usesPrefabUIRoot && ReferenceEquals(Current, this) && UnityViewBindings.Current is { IsReady: true } views)
             {

@@ -1,5 +1,5 @@
 using System;
-using ObFramework.Integrated.Random;
+using ObFramework.Core.Random;
 using UnityRandom = UnityEngine.Random;
 
 namespace ObFramework.Adapter.Unity.Random

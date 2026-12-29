@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MessagePack;
 using ObFramework.Core;
-using ObFramework.Integrated.Save;
 
 namespace ObFramework.Plugins.Save
 {

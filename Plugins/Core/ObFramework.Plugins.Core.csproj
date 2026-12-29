@@ -14,11 +14,18 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Framework\ObFramework.csproj" />
-    <Compile Include="..\..\Framework\Integrated\Save\ModuleInitializerAttribute.cs" Link="Communication\ModuleInitializerAttribute.cs" />
+    <PackageReference Include="MessagePack.Annotations" Version="4.1.2" />
+    <PackageReference Include="MessagePackAnalyzer" Version="3.2.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <!-- UnrealSharp also compiles plugin sources in the host's woven adapter assembly. -->
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ObFramework.Test</_Parameter1>
+    </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>ObFramework.Plugins.Unity</_Parameter1>
     </AssemblyAttribute>

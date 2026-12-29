@@ -43,7 +43,7 @@ public sealed class ProjectBoundaryTests
         {
             if (Path.GetFileName(child) is "bin" or "obj" or "artifacts" or "TestResults" ||
                 Path.GetFileName(child).StartsWith('.') ||
-                directory == Root && Path.GetFileName(child) is "ai" or "Packages" or "examples" or "docs")
+                directory == Root && Path.GetFileName(child) is "Docs" or "Packages" or "examples")
                 continue;
             foreach (var file in SourceFiles(child, pattern))
                 yield return file;
@@ -65,6 +65,20 @@ public sealed class ProjectBoundaryTests
                 relative.StartsWith("ObFramework.", StringComparison.Ordinal) || !relative.Contains('/'))
                 yield return project;
         }
+    }
+
+    [Test]
+    public void IntegratedTypesBelongToTheirOwningAssemblies()
+    {
+        var runtime = typeof(ObFramework.Core.IArchitecture).Assembly;
+        var plugins = typeof(ObFramework.Plugins.Save.SavePlugin).Assembly;
+        Assert.That(typeof(ObFramework.Plugins.Config.IConfig).Assembly, Is.SameAs(plugins));
+        Assert.That(typeof(ObFramework.Plugins.Save.FileSaveStore).Assembly, Is.SameAs(plugins));
+        Assert.That(typeof(ObFramework.Plugins.Random.SystemRandomSource).Assembly, Is.SameAs(plugins));
+        Assert.That(typeof(ObFramework.Core.Random.IRandomSource).Assembly, Is.SameAs(runtime));
+        Assert.That(typeof(ObFramework.Core.ViewBinding.BindViewAttribute).Assembly, Is.SameAs(runtime));
+        Assert.That(typeof(ObFramework.Utility.Pooling.IObjectPool<>).Assembly, Is.SameAs(runtime));
+        Assert.That(runtime.GetExportedTypes().Select(t => t.Namespace), Has.None.StartsWith("ObFramework.Integrated."));
     }
 
     [Test]

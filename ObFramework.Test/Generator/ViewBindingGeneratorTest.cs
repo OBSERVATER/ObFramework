@@ -33,7 +33,7 @@ public class ViewBindingGeneratorTest
     public void GeneratedFactoryCreatesOneViewPerControllerWithExistingArchitectureDependencies()
     {
         const string source = """
-            using ObFramework.Integrated.ViewBinding;
+            using ObFramework.Core.ViewBinding;
             using ObFramework.Adapter.Unity.ViewBinding;
             using ObFramework.Core;
             using UnityEngine;
@@ -101,7 +101,7 @@ public class ViewBindingGeneratorTest
         string extraConstructor, string expected, string callback = "")
     {
         var source = $$"""
-            using ObFramework.Integrated.ViewBinding;
+            using ObFramework.Core.ViewBinding;
             using ObFramework.Adapter.Unity.ViewBinding;
             using ObFramework.Core;
             using UnityEngine;

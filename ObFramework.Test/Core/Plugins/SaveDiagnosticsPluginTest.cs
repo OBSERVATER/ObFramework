@@ -1,7 +1,6 @@
 using MessagePack;
 using ObFramework.Core;
 using ObFramework.Core.Plugins;
-using ObFramework.Integrated.Save;
 using ObFramework.Plugins.Diagnostics;
 using ObFramework.Plugins.Save;
 using Serilog.Core;

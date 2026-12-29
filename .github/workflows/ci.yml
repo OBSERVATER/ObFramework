@@ -13,6 +13,15 @@ env:
   RELEASE_DEPENDENCIES: ObFramework ObFramework.Plugins.Core ObFramework.Unity ObFramework.Godot ObFramework.UnrealSharp
 
 jobs:
+  documentation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: python3 Docs/tools/documentation/check_docs.py --source-root .
+
   test:
     name: Managed tests and release packages
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
-using ObFramework.Integrated.Random;
+using ObFramework.Plugins.Random;
 
-namespace ObFramework.Test.Integrated.Random;
+namespace ObFramework.Test.Core.Plugins.Random;
 
 [TestFixture]
 public class RandomSourceTest

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ObFramework.Core.Plugins;
-using ObFramework.Integrated.Random;
+using ObFramework.Core.Random;
 
 namespace ObFramework.Plugins.Random
 {

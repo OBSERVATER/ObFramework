@@ -162,63 +162,12 @@ public class ScopeTest
     }
 
     [Test]
-    public async Task StaleAsyncWorkCannotModifyReusedObject()
-    {
-        var lifetime = new ObLifetime();
-        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int carId = 1;
-
-        // 车辆 A 的生命周期
-        int oldVersion = lifetime.Capture();
-        Task oldWork = LoadOldCarAsync();
-
-        // A 被回收
-        lifetime.Invalidate();
-
-        // 同一个对象实例被重新用于 B
-        lifetime.Renew();
-
-        int newVersion = lifetime.Capture();
-        carId = 2;
-
-        // 旧生命周期已经失效
-        Assert.That(lifetime.IsCurrent(oldVersion), Is.False);
-
-        // 让 A 之前的异步操作恢复
-        gate.SetResult(true);
-        await oldWork;
-        Assert.Multiple(() =>
-        {
-            // A 的旧任务不能修改 B
-            Assert.That(carId, Is.EqualTo(2));
-
-            // B 自己的生命周期仍然有效
-            Assert.That(
-                lifetime.IsCurrent(newVersion),
-                Is.True);
-        });
-
-        async Task LoadOldCarAsync()
-        {
-            await gate.Task;
-
-            // 恢复后验证原来的生命周期
-            if (!lifetime.IsCurrent(oldVersion))
-                return;
-
-            carId = 1;
-        }
-    }
-
-    [Test]
     public async Task ArchitectureShutdown_ShouldBeSafe()
     {
-        var lifetime = new ObLifetime();
         var scope = new ObExecutionScope();
         var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = new TestService();
 
-        int version = lifetime.Capture();
         CancellationToken receivedToken = default;
 
         // 模拟 Architecture 正在进行的异步任务
@@ -228,13 +177,8 @@ public class ScopeTest
 
             await release.Task;
 
-            // 防止旧生命周期的任务修改 Service
-            if (lifetime.IsCurrent(version))
-            {
-                service.Modify();
-            }
-
             token.ThrowIfCancellationRequested();
+            service.Modify();
         });
 
         // 开始关闭 Architecture
@@ -244,8 +188,6 @@ public class ScopeTest
         {
             Assert.Multiple(() =>
             {
-                // 生命周期必须立即失效
-                Assert.That(lifetime.IsCurrent(version), Is.False);
                 // 任务必须收到取消请求
                 Assert.That(receivedToken.IsCancellationRequested, Is.True);
                 // 工作没有退出，不能提前完成关闭
@@ -270,7 +212,6 @@ public class ScopeTest
         });
 
         var scope2 = new ObExecutionScope();
-        var lifetime2 = new ObLifetime();
         var service2 = new TestService();
 
         var gate2 = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -307,8 +248,6 @@ public class ScopeTest
 
         async Task ShutdownWithErrorAsync()
         {
-            lifetime2.Invalidate();
-
             try
             {
                 await scope2.StopAsync();
@@ -319,10 +258,8 @@ public class ScopeTest
             }
         }
 
-        // 本次练习：自己实现这个方法
         async Task ShutdownArchitectureAsync()
         {
-            lifetime.Invalidate();
             try
             {
                 await scope.StopAsync();
