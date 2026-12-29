@@ -1,3 +1,6 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using ObFramework.Test.Boundaries;
 using System.Reflection;
 using System.Text.Json;
 using ObFramework.Cli.Commands.Config;
@@ -61,6 +64,55 @@ public sealed partial class BuiltinPluginManifestTests
     }
 
     [Test]
+    public void SourceManifestsAreEmbeddedWithoutChanges()
+    {
+        var assembly = typeof(PluginCatalog).Assembly;
+        var actual = assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(PluginCatalog.BuiltinManifestsResourcePrefix, StringComparison.Ordinal)
+                && n.EndsWith(PluginCatalog.ManifestFileName, StringComparison.OrdinalIgnoreCase))
+            .Select(name =>
+            {
+                using var stream = assembly.GetManifestResourceStream(name)!;
+                using var reader = new StreamReader(stream);
+                return reader.ReadToEnd();
+            });
+        var expected = Directory.EnumerateFiles(Path.Combine(ProjectBoundaryTests.Root, "Plugins"),
+            PluginCatalog.ManifestFileName, SearchOption.AllDirectories)
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj" or ".godot"))
+            .Select(File.ReadAllText);
+        Assert.That(actual, Is.EquivalentTo(expected));
+    }
+
+    [TestCase(EEngineKind.Unity)]
+    [TestCase(EEngineKind.Godot)]
+    [TestCase(EEngineKind.UnrealSharp)]
+    public void EngineEntriesExposeConcreteParameterlessPlugins(EEngineKind engine)
+    {
+        // Resolve declarations against the real plugin base classes. Native method bodies need
+        // their SDKs, but entry-point inheritance and constructor signatures do not.
+        var references = new[] { typeof(object), typeof(IPlugin), typeof(ClockPlugin) }
+            .Select(t => t.Assembly.Location).Append(Assembly.Load("System.Runtime").Location)
+            .Append(Assembly.Load("netstandard").Location).Distinct()
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var trees = ProjectBoundaryTests.Sources(Path.Combine("Plugins", engine.ToString()))
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Contains("Integrations"))
+            .Select(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file));
+        var compilation = CSharpCompilation.Create("ObFramework.Plugins." + engine, trees, references);
+        var contract = compilation.GetTypeByMetadataName(typeof(IPlugin).FullName!);
+        Assert.That(contract, Is.Not.Null);
+        foreach (var manifest in PluginCatalog.LoadBuiltinManifests().Where(m => m.Engine == engine))
+        {
+            var type = compilation.Assembly.GetTypeByMetadataName(manifest.EntryType);
+            Assert.That(type, Is.Not.Null, manifest.EntryType);
+            Assert.That(type!.DeclaredAccessibility, Is.EqualTo(Accessibility.Public), manifest.EntryType);
+            Assert.That(type.TypeKind == TypeKind.Class && !type.IsAbstract && type.Arity == 0, Is.True, manifest.EntryType);
+            Assert.That(type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, contract)), Is.True, manifest.EntryType);
+            Assert.That(type.InstanceConstructors.Any(c => c.DeclaredAccessibility == Accessibility.Public &&
+                c.Parameters.IsEmpty), Is.True, manifest.EntryType);
+        }
+    }
+
+    [Test]
     public void EngineNeutralEntryTypes_HavePublicParameterlessConstructors()
     {
         var pluginAssembly = typeof(ClockPlugin).Assembly;
@@ -69,7 +121,7 @@ public sealed partial class BuiltinPluginManifestTests
         {
             var type = pluginAssembly.GetType(manifest.EntryType, throwOnError: false);
             Assert.That(type, Is.Not.Null, $"'{manifest.EntryType}' ({manifest.Id}) must live in ObFramework.Plugins.Core.");
-            Assert.That(type!.IsClass && !type.IsAbstract, Is.True, manifest.Id);
+            Assert.That(type!.IsPublic && type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters, Is.True, manifest.Id);
             Assert.That(type.GetConstructor(Type.EmptyTypes), Is.Not.Null,
                 $"'{manifest.Id}' entryType needs a public parameterless constructor for the generated registry.");
             Assert.That(typeof(IPlugin).IsAssignableFrom(type), Is.True, manifest.Id);
@@ -114,6 +166,15 @@ public sealed partial class BuiltinPluginManifestTests
         Assert.That(items.Select(x => x.Manifest.Id), Is.Unique);
         var ordered = PluginGraph.SortEnabled(items);
         Assert.That(ordered.All(x => x.IsEnabled), Is.True);
+        var started = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in ordered)
+        {
+            foreach (var dependency in item.Manifest.Dependencies)
+                Assert.That(started.Contains(dependency.Trim()), Is.True,
+                    $"{engine} must start {dependency} before {item.Manifest.Id}");
+            Assert.That(started.Add(item.Manifest.Id), Is.True, item.Manifest.Id);
+        }
+        Assert.That(started, Is.EquivalentTo(items.Where(i => i.IsEnabled).Select(i => i.Manifest.Id)));
 
         var ini = PluginGenerator.BuildIni(items, ordered, existingIni: null);
         Assert.That(ini, Does.Contain("[Plugin:obf.clock]"));
