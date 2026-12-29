@@ -92,6 +92,60 @@ public static class PluginGenerator
             WriteFile(ctx.MsBuildPropsPath, BuildMsBuildProps(ctx, orderedEnabled));
     }
 
+    /// <summary>Stages a clean set of plugin inputs outside the development project.</summary>
+    public static void GenerateDistribution(PluginContext ctx, string outputDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        string output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
+        string project = PhysicalPath(new DirectoryInfo(ctx.ProjectRoot));
+        string destination = PhysicalPath(new DirectoryInfo(output));
+        if (PluginInstaller.IsSameOrChildPath(destination, project) ||
+            PluginInstaller.IsSameOrChildPath(project, destination) ||
+            File.Exists(output) || Directory.Exists(output) &&
+            (Directory.EnumerateFileSystemEntries(output).Any() || new DirectoryInfo(output).LinkTarget != null))
+            throw new InvalidOperationException("Distribution requires a new or empty output directory outside the project.");
+
+        var selected = PluginGraph.SortDistribution(PluginCatalog.Scan(ctx));
+        string ini = BuildIni(selected, selected, PluginConfig.Read(ctx));
+        string registry = BuildRegistry(selected);
+        string staging = output + ".tmp-" + Guid.NewGuid().ToString("N");
+        string Stage(string source) => Path.Combine(staging, Path.GetRelativePath(ctx.ProjectRoot, source));
+        Directory.CreateDirectory(staging);
+        try
+        {
+            foreach (var item in selected.Where(x => !x.IsBuiltin))
+            {
+                string source = item.DirectoryPath!;
+                string target = Stage(source);
+                PluginInstaller.CopyDirectory(source, target);
+                PluginDllValidator.ValidateInDirectory(target, item.Manifest);
+                if (ctx.Engine == EEngineKind.Unity && File.Exists(source + ".meta"))
+                    File.Copy(source + ".meta", target + ".meta");
+            }
+
+            WriteFile(Stage(ctx.PluginsIniPath), ini);
+            WriteFile(Stage(ctx.GeneratedRegistryPath), registry);
+            if (ctx.Engine is EEngineKind.Godot or EEngineKind.UnrealSharp)
+                WriteFile(Stage(ctx.MsBuildPropsPath), BuildMsBuildProps(ctx, selected));
+
+            if (Directory.Exists(output)) Directory.Delete(output, recursive: false);
+            Directory.Move(staging, output);
+        }
+        finally
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+        }
+    }
+
+    private static string PhysicalPath(DirectoryInfo directory)
+    {
+        if (directory.Parent == null) return directory.FullName;
+        if (directory.Exists && directory.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+            directory.ResolveLinkTarget(returnFinalTarget: true) is DirectoryInfo target)
+            return target.FullName;
+        return Path.Combine(PhysicalPath(directory.Parent), directory.Name);
+    }
+
     public static string BuildMsBuildProps(PluginContext ctx, IReadOnlyList<PluginItem> orderedEnabled)
     {
         string propsDir = Path.GetDirectoryName(ctx.MsBuildPropsPath)!;
@@ -100,15 +154,23 @@ public static class PluginGenerator
             .Where(x => x is { IsBuiltin: false, Manifest.PayloadType: EPayloadType.DLL })
             .ToList();
 
-        if (ctx.Engine == EEngineKind.UnrealSharp)
+        if (ctx.Engine is EEngineKind.Godot or EEngineKind.UnrealSharp)
         {
-            // The game csproj normally lives in Script/Managed<Game>, beside Script/ObFramework.
-            const string sources = "$(MSBuildThisFileDirectory)../Script/ObFramework";
-            foreach (var pattern in new[] { "Generated/GeneratedPluginRegistry.g.cs", "Plugins/**/*.cs" })
+            string Relative(string path) => "$(MSBuildThisFileDirectory)" +
+                EscapeXml(Path.GetRelativePath(propsDir, path).Replace('\\', '/'));
+            // Remove default SDK globs before including only the selected source payloads.
+            if (ctx.Engine == EEngineKind.Godot)
+                sb.AppendLine("    <Compile Remove=\"ObFramework/Plugins/**/*.cs\" />");
+            else
             {
-                sb.AppendLine($"    <Compile Remove=\"{sources}/{pattern}\" />");
-                sb.AppendLine($"    <Compile Include=\"{sources}/{pattern}\" />");
+                // Godot's default compile items already include the registry unless init deliberately
+                // excluded it for --skip-packages. UnrealSharp's game project lives beside it.
+                string registry = Relative(ctx.GeneratedRegistryPath);
+                sb.AppendLine($"    <Compile Remove=\"{registry}\" />");
+                sb.AppendLine($"    <Compile Include=\"{registry}\" />");
             }
+            foreach (var item in orderedEnabled.Where(x => x is { IsBuiltin: false, Manifest.PayloadType: EPayloadType.SourceCode }))
+                sb.AppendLine($"    <Compile Include=\"{Relative(item.DirectoryPath!)}/**/*.cs\" />");
         }
 
         if (dllPlugins.Count > 0)
@@ -145,7 +207,7 @@ public static class PluginGenerator
         var sb = new StringBuilder();
 
         var disabled = compatibleItems
-            .Where(x => !x.IsEnabled && !x.Manifest.Required)
+            .Where(x => x.IsCompatible && !x.IsEnabled && x.Manifest.Required == PluginRequirement.Optional)
             .OrderBy(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase);
 
         foreach (var item in orderedEnabled.Concat(disabled))
@@ -153,7 +215,7 @@ public static class PluginGenerator
             sb.AppendLine();
             sb.Append("[Plugin:").Append(item.Manifest.Id).AppendLine("]");
             // Required core plugins cannot be disabled; keep the ini consistent with the registry.
-            sb.Append("Enabled=").AppendLine(item.IsEnabled || item.Manifest.Required ? "true" : "false");
+            sb.Append("Enabled=").AppendLine(item.IsEnabled || item.Manifest.Required != PluginRequirement.Optional ? "true" : "false");
 
             if (!string.IsNullOrWhiteSpace(item.Manifest.Assembly))
                 sb.Append("Assembly=").AppendLine(Sanitize(item.Manifest.Id, "Assembly", item.Manifest.Assembly));
@@ -182,7 +244,7 @@ public static class PluginGenerator
             string id = Escape(item.Manifest.Id);
             string entryType = item.Manifest.EntryType.Trim();
 
-            if (item.Manifest.Required)
+            if (item.Manifest.Required != PluginRequirement.Optional)
             {
                 // Required core plugins are registered unconditionally so a stale or hand-edited
                 // plugins.ini can never remove the frame clock and friends.
@@ -223,11 +285,13 @@ public static class PluginGenerator
 
                 var dependency = pool.FirstOrDefault(x =>
                     string.Equals(x.Manifest.Id, dependencyId, StringComparison.OrdinalIgnoreCase));
-                if (dependency == null || dependency.Manifest.Required)
+                if (dependency == null || dependency.Manifest.Required != PluginRequirement.Optional)
                     continue;
 
-                checks.AppendLine(
-                    $"            if (runtime.IsEnabled(\"{Escape(item.Manifest.Id)}\") && !runtime.IsEnabled(\"{Escape(dependencyId)}\"))");
+                string condition = item.Manifest.Required == PluginRequirement.Optional
+                    ? $"runtime.IsEnabled(\"{Escape(item.Manifest.Id)}\") && "
+                    : string.Empty;
+                checks.AppendLine($"            if ({condition}!runtime.IsEnabled(\"{Escape(dependencyId)}\"))");
                 checks.AppendLine(
                     $"                missing.Add(\"{Escape(item.Manifest.Id)} -> {Escape(dependencyId)}\");");
             }

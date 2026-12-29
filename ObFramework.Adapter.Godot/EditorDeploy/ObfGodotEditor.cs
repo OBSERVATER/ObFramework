@@ -6,10 +6,10 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using Godot;
-using ObFramework.Editor.Core;
+using ObFramework.Editor.GodotUI;
 
 [Tool]
-public partial class ObfGodotEditor : EditorPlugin
+public partial class ObfGodotEditor : EditorPlugin, ISerializationListener
 {
     private const string Menu = "OBF: Generate UI";
     private const string TablePath = "res://obf-ui.json";
@@ -21,8 +21,66 @@ public partial class ObfGodotEditor : EditorPlugin
         ["HSlider"] = "HSlider", ["VSlider"] = "VSlider"
     };
 
-    public override void _EnterTree() => AddToolMenuItem(Menu, Callable.From(Generate));
-    public override void _ExitTree() => RemoveToolMenuItem(Menu);
+    public override void _EnterTree()
+    {
+        AddToolMenuItem(Menu, Callable.From(Generate));
+#if !OBF_NO_EDITOR_STATUS
+        StartStatus();
+#endif
+    }
+
+    public override void _ExitTree()
+    {
+#if !OBF_NO_EDITOR_STATUS
+        StopStatus();
+#endif
+        RemoveToolMenuItem(Menu);
+    }
+
+#if !OBF_NO_EDITOR_STATUS
+    private ObFramework.Editor.Status.EditorStatusHost? _status;
+    private volatile string _state = "idle";
+
+    // Read engine APIs on the editor thread only. The RPC worker sees an immutable snapshot.
+    public override void _Process(double delta) => UpdateStatus();
+
+    private void UpdateStatus() => _state = EditorInterface.Singleton.IsPlayingScene() ? "playing" : "idle";
+
+    private void StartStatus()
+    {
+        if (_status != null) return;
+        try
+        {
+            UpdateStatus();
+            _status = new ObFramework.Editor.Status.EditorStatusHost(
+                ProjectSettings.GlobalizePath("res://"), "godot", () => _state);
+        }
+        catch (Exception error) { GD.PushWarning("OBF editor status unavailable (" + error.GetType().Name + ")."); }
+    }
+
+    private void StopStatus()
+    {
+        var status = _status;
+        _status = null;
+        try { status?.Dispose(); }
+        catch (Exception error) { GD.PushWarning("OBF editor status cleanup failed (" + error.GetType().Name + ")."); }
+    }
+#endif
+
+    public void OnBeforeSerialize()
+    {
+#if !OBF_NO_EDITOR_STATUS
+        _state = "reloading";
+        StopStatus();
+#endif
+    }
+
+    public void OnAfterDeserialize()
+    {
+#if !OBF_NO_EDITOR_STATUS
+        if (IsInsideTree()) StartStatus();
+#endif
+    }
 
     private void Generate()
     {

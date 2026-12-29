@@ -18,8 +18,9 @@ namespace ObFramework.Core.Plugins
         private readonly Dictionary<Type, PluginDescriptor> _byType = new Dictionary<Type, PluginDescriptor>();
         private readonly PluginPlatformServices _services;
         private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
-        private HostState _state;
-        private bool _stopRequested;
+        private readonly object _lifecycle = new object();
+        private volatile HostState _state;
+        private volatile bool _stopRequested;
         private Task? _startTask;
         private Task? _stopTask;
 
@@ -43,20 +44,35 @@ namespace ObFramework.Core.Plugins
 
         public Task StartAsync(CancellationToken ct = default)
         {
-            if (_state != HostState.Created || _stopRequested)
-                throw new InvalidOperationException("PluginHost can only be started once.");
+            var pending = new TaskCompletionSource<Task>();
+            lock (_lifecycle)
+            {
+                if (_state != HostState.Created || _stopRequested)
+                    throw new InvalidOperationException("PluginHost can only be started once.");
 
-            _state = HostState.Starting;
-            return _startTask = StartCoreAsync(ct);
+                _state = HostState.Starting;
+                _startTask = pending.Task.Unwrap();
+            }
+            // Publish before callbacks, but run them outside the lock. Synchronous startup
+            // must still admit application work immediately.
+            pending.SetResult(StartCoreAsync(ct));
+            return _startTask;
         }
 
         public Task StopAsync()
         {
-            if (_stopTask != null)
-                return _stopTask;
+            TaskCompletionSource<Task> pending;
+            lock (_lifecycle)
+            {
+                if (_stopTask != null)
+                    return _stopTask;
 
-            _stopRequested = true;
-            return _stopTask = StopCoreAsync();
+                _stopRequested = true;
+                pending = new TaskCompletionSource<Task>();
+                _stopTask = pending.Task.Unwrap();
+            }
+            pending.SetResult(StopCoreAsync());
+            return _stopTask;
         }
 
         internal sealed class PluginContext : IPluginContext
@@ -129,7 +145,7 @@ namespace ObFramework.Core.Plugins
 
         private void RegisterContract(Type contract, PluginDescriptor owner)
         {
-            if (!contract.IsInterface || !contract.IsInstanceOfType(owner.Plugin))
+            if (contract == null || !contract.IsInterface || !contract.IsInstanceOfType(owner.Plugin))
                 throw new InvalidOperationException($"Invalid plugin contract {contract} on {owner.Plugin.GetType()}.");
             foreach (var candidate in _plugins)
                 if (candidate != owner && contract.IsInstanceOfType(candidate.Plugin))

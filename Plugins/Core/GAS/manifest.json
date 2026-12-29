@@ -12,6 +12,6 @@
     "obf.config"
   ],
   "loadOrder": 40,
-  "required": false,
+  "required": "Optional",
   "defaultConfigs": {}
 }

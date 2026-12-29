@@ -1,5 +1,7 @@
 ﻿namespace ObFramework.Cli.Commands.Plugin;
 
+using ObFramework.Core.Plugins.Ini;
+
 public static class PluginGraph
 {
     private sealed class PriorityComparer : IComparer<(int LoadOrder, string Id)>
@@ -13,10 +15,40 @@ public static class PluginGraph
         }
     }
 
+    internal static IReadOnlyList<PluginItem> SortDistribution(IReadOnlyList<PluginItem> items)
+    {
+        // Visit roots first to preserve complete dependency paths before excluding Editor entries.
+        var byId = items.Where(x => x.IsCompatible).ToDictionary(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase);
+        var eligible = byId.Values.Where(x => x.Manifest.Required != PluginRequirement.Editor).ToList();
+        var dependedOn = eligible.Where(x => x.IsEnabled)
+            .SelectMany(x => x.Manifest.Dependencies).Select(d => d.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var path = new List<string>();
+        void Visit(PluginItem item)
+        {
+            if (!visited.Add(item.Manifest.Id)) return;
+            path.Add(item.Manifest.Id);
+            if (item.Manifest.Required == PluginRequirement.Editor)
+                throw new InvalidOperationException($"Distribution cannot depend on an Editor plugin: {string.Join(" -> ", path)}.");
+            if (item.IsEnabled)
+                foreach (string id in item.Manifest.Dependencies)
+                    if (byId.TryGetValue(id.Trim(), out var dependency))
+                        Visit(dependency);
+            path.RemoveAt(path.Count - 1);
+        }
+
+        foreach (var item in eligible.Where(x => x.IsEnabled).OrderBy(x => dependedOn.Contains(x.Manifest.Id)))
+            Visit(item);
+        return SortEnabled(eligible);
+    }
+
     public static IReadOnlyList<PluginItem> SortEnabled(IReadOnlyList<PluginItem> compatibleItems)
     {
-        var allById = compatibleItems.ToDictionary(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase);
-        var enabledById = compatibleItems
+        var allById = compatibleItems.Where(x => x.IsCompatible).ToDictionary(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var item in allById.Values)
+            if (!item.IsEnabled && item.Manifest.Required != PluginRequirement.Optional)
+                throw new InvalidOperationException($"Required plugin '{item.Manifest.Id}' is disabled. Run 'ob plugin enable {item.Manifest.Id}'.");
+        var enabledById = allById.Values
             .Where(x => x.IsEnabled)
             .ToDictionary(x => x.Manifest.Id, StringComparer.OrdinalIgnoreCase);
 
@@ -80,7 +112,7 @@ public static class PluginGraph
     public static IReadOnlyList<string> FindEnabledDependents(IReadOnlyList<PluginItem> items, string targetId)
     {
         return items
-            .Where(x => x.IsEnabled &&
+            .Where(x => x.IsCompatible && x.IsEnabled &&
                         x.Manifest.Dependencies.Any(d => string.Equals(d.Trim(), targetId, StringComparison.OrdinalIgnoreCase)))
             .Select(x => x.Manifest.Id)
             .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)

@@ -9,7 +9,7 @@
   "assembly": "",
   "dependencies": [],
   "loadOrder": 0,
-  "required": true,
+  "required": "Runtime",
   "defaultConfigs": {
     "TickInterval": "0.0166666667"
   },

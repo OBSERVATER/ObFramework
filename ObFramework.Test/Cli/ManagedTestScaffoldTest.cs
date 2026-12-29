@@ -73,6 +73,22 @@ public class ManagedTestScaffoldTest
             Is.EqualTo("[1.2.3]"));
     }
 
+    [Test]
+    public void FreshGodotPackagesSupplyTheGeneratorOnFirstInit()
+    {
+        File.WriteAllText(At("project.godot"), "{}");
+        var project = At("Example.csproj");
+        File.WriteAllText(project, """<Project Sdk="Godot.NET.Sdk/4.7.2" />""");
+        Init(EEngineKind.Godot, "1.0.0", skipPackages: false);
+        var first = File.ReadAllText(project);
+        var doc = XDocument.Parse(first);
+        Assert.That(doc.Descendants("PackageReference").Select(x => (string?)x.Attribute("Include")),
+            Is.EquivalentTo(new[] { "ObFramework", "ObFramework.Godot" }));
+        Assert.That(doc.Descendants("Analyzer"), Is.Empty);
+        Init(EEngineKind.Godot, "1.0.0", skipPackages: false);
+        Assert.That(File.ReadAllText(project), Is.EqualTo(first));
+    }
+
     [TestCase(EEngineKind.Godot)]
     [TestCase(EEngineKind.UnrealSharp)]
     public async Task PluginSettingsSurviveReinitialization(EEngineKind engine)

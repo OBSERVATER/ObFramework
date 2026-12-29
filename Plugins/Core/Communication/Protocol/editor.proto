@@ -1,0 +1,24 @@
+syntax = "proto3";
+package obframework.editor;
+option csharp_namespace = "ObFramework.Plugins.Communication.Editor";
+
+message StatusRequest {
+  string project = 1;
+  string session = 2;
+  int32 version = 3;
+  string nonce = 4;
+  string proof = 5;
+}
+
+message StatusReply {
+  string project = 1;
+  string session = 2;
+  int32 version = 3;
+  string engine = 4;
+  string state = 5;
+  string proof = 6;
+}
+
+service Editor {
+  rpc Status(StatusRequest) returns (StatusReply);
+}

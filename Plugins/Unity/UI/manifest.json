@@ -9,7 +9,7 @@
   "assembly": "",
   "dependencies": [],
   "loadOrder": 50,
-  "required": false,
+  "required": "Optional",
   "defaultConfigs": {
     "CacheCapacity": "10"
   },

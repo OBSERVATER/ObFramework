@@ -9,7 +9,7 @@
   "assembly": "",
   "dependencies": [],
   "loadOrder": 30,
-  "required": false,
+  "required": "Optional",
   "defaultConfigs": {
     "Version": "1",
     "Directory": "Saves",

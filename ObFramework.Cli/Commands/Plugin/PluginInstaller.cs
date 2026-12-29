@@ -34,10 +34,9 @@ public static class PluginInstaller
                 throw new IOException($"Target plugin directory already exists: {destDir}");
 
             Directory.CreateDirectory(destRoot);
-            CopyDirectory(pluginSourceDir, destDir);
-
             try
             {
+                CopyDirectory(pluginSourceDir, destDir);
                 // 校验整图并重新生成 plugins.ini 与 GeneratedPluginRegistry.g.cs
                 var updatedItems = PluginCatalog.Scan(ctx, includeIncompatible: false);
                 var orderedEnabled = PluginGraph.SortEnabled(updatedItems);
@@ -65,17 +64,28 @@ public static class PluginInstaller
 
         // 扫描全部插件（含不兼容项），允许清理误放入目录的外置插件
         var allItems = PluginCatalog.Scan(ctx, includeIncompatible: true);
-        var target = allItems.FirstOrDefault(x =>
-            string.Equals(x.Manifest.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+        var matches = allItems.Where(x =>
+            string.Equals(x.Manifest.Id, pluginId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var target = matches.SingleOrDefault(x => x.IsCompatible);
+        if (target == null)
+        {
+            var external = matches.Where(x => !x.IsBuiltin).ToList();
+            if (external.Count > 1)
+                throw new InvalidOperationException($"Multiple incompatible external plugins match '{pluginId}'. Removal is ambiguous.");
+            target = external.SingleOrDefault() ?? matches.FirstOrDefault();
+        }
 
         if (target == null)
             throw new InvalidOperationException($"Plugin '{pluginId}' not found.");
+
+        if (target.IsCompatible && target.Manifest.Required != PluginRequirement.Optional)
+            throw new InvalidOperationException($"Cannot remove '{target.Manifest.Id}': it is required ({target.Manifest.Required}).");
 
         if (target.IsBuiltin)
             throw new InvalidOperationException(
                 $"Cannot remove built-in plugin '{target.Manifest.Id}'. Use 'ob plugin disable {target.Manifest.Id}' instead.");
 
-        if (target.IsEnabled)
+        if (target.IsCompatible && target.IsEnabled)
         {
             var compatibleItems = allItems.Where(x => x.IsCompatible).ToList();
             var dependents = PluginGraph.FindEnabledDependents(compatibleItems, target.Manifest.Id);
@@ -87,11 +97,11 @@ public static class PluginInstaller
         string targetDir = target.DirectoryPath
             ?? throw new InvalidOperationException($"External plugin '{target.Manifest.Id}' has no directory path.");
 
-        PluginConfig.ValidateExisting(ctx, allItems.Where(x => x.IsCompatible && x != target));
+        var remaining = allItems.Where(x => x.IsCompatible && x != target).ToList();
+        var orderedEnabled = PluginGraph.SortEnabled(remaining);
+        PluginConfig.ValidateExisting(ctx, remaining);
         TryDeleteDirectoryWithMeta(targetDir, syncUnityMeta: ctx.Engine == EEngineKind.Unity);
 
-        var remaining = PluginCatalog.Scan(ctx, includeIncompatible: false);
-        var orderedEnabled = PluginGraph.SortEnabled(remaining);
         PluginGenerator.GenerateAll(ctx, remaining, orderedEnabled);
     }
 
@@ -133,12 +143,14 @@ public static class PluginInstaller
         bool installDisabled)
     {
         ValidateSafePluginId(manifest.Id);
+        if (installDisabled && manifest.Required != PluginRequirement.Optional)
+            throw new InvalidOperationException($"Cannot install required plugin '{manifest.Id}' disabled ({manifest.Required}).");
 
-        if (manifest.Engine != EEngineKind.Any && manifest.Engine != ctx.Engine)
+        if (!PluginCatalog.IsCompatible(manifest, ctx.Engine))
             throw new InvalidOperationException($"Plugin '{manifest.Id}' targets '{manifest.Engine}', which is incompatible with current project engine '{ctx.Engine}'.");
 
         var existingAll = PluginCatalog.Scan(ctx, includeIncompatible: true);
-        if (existingAll.Any(x => string.Equals(x.Manifest.Id, manifest.Id, StringComparison.OrdinalIgnoreCase)))
+        if (existingAll.Any(x => x.IsCompatible && string.Equals(x.Manifest.Id, manifest.Id, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException($"Plugin '{manifest.Id}' already exists. Remove it first before reinstalling.");
 
         PluginDllValidator.ValidateInDirectory(sourceDir, manifest);
@@ -169,8 +181,10 @@ public static class PluginInstaller
         }
     }
 
-    private static void CopyDirectory(string sourceDir, string destDir)
+    internal static void CopyDirectory(string sourceDir, string destDir)
     {
+        if (File.GetAttributes(sourceDir).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException($"Cannot copy linked plugin directory '{sourceDir}'.");
         Directory.CreateDirectory(destDir);
 
         foreach (string file in Directory.EnumerateFiles(sourceDir))
@@ -179,6 +193,8 @@ public static class PluginInstaller
             if (name.Equals(".DS_Store", StringComparison.OrdinalIgnoreCase))
                 continue;
 
+            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException($"Cannot copy linked plugin file '{file}'.");
             File.Copy(file, Path.Combine(destDir, name), overwrite: false);
         }
 
@@ -206,7 +222,7 @@ public static class PluginInstaller
         }
     }
 
-    private static bool IsSameOrChildPath(string candidatePath, string baseDir)
+    internal static bool IsSameOrChildPath(string candidatePath, string baseDir)
     {
         string normalizedCandidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidatePath));
         string normalizedBase = Path.TrimEndingDirectorySeparator(Path.GetFullPath(baseDir));

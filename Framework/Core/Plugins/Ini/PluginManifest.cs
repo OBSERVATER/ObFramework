@@ -17,10 +17,10 @@ namespace ObFramework.Core.Plugins.Ini
         public int LoadOrder { get; set; }
 
         /// <summary>
-        /// Core built-in plugin that cannot be disabled. The CLI rejects `plugin disable` for it and
-        /// the generated registry always registers and configures it.
+        /// Controls whether this plugin is optional, development-only or required in every build.
+        /// Omitted requirements default to <see cref="PluginRequirement.Optional"/>.
         /// </summary>
-        public bool Required { get; set; }
+        public PluginRequirement Required { get; set; }
         public Dictionary<string, string> DefaultConfigs { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, string> ConfigRules { get; set; } = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
     }

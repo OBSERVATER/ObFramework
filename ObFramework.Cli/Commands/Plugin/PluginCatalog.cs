@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using ObFramework.Core;
 using ObFramework.Core.Plugins.Ini;
@@ -36,27 +36,25 @@ public static class PluginCatalog
         var disabledBuiltins = ctx.GetDisabledBuiltins();
         var byKey = new Dictionary<string, PluginItem>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var manifest in builtinOverride ?? LoadBuiltinManifests())
+        void Add(PluginItem item)
         {
-            bool compatible = IsCompatible(manifest, ctx.Engine);
-
-            // Filter incompatible built-ins before duplicate detection: the same logical id (for
-            // example obf.ui) is shipped once per engine, so only one of them belongs to a project.
-            if (!compatible && !includeIncompatible)
-                continue;
-
-            // Required core plugins ignore the disabled list: they are always registered.
-            bool enabled = manifest.Required || !disabledBuiltins.Contains(manifest.Id);
-            string key = includeIncompatible ? BuiltinKey(manifest) : manifest.Id;
-            AddChecked(byKey, key, CreateItem(manifest, ctx.Engine, isBuiltin: true, enabled, null,
-                $"builtin:{BuiltinKey(manifest)}"));
+            // Any and the project engine share one logical slot, including in list --all.
+            if (item.IsCompatible)
+                AddChecked(byKey, item.Manifest.Id, item);
+            else if (includeIncompatible)
+                AddChecked(byKey, BuiltinKey(item.Manifest), item);
         }
 
-        ScanDirectory(ctx.ActivePluginsDir, ctx.Engine, isEnabled: true, byKey);
-        ScanDirectory(ctx.DisabledPluginsDir, ctx.Engine, isEnabled: false, byKey);
+        foreach (var manifest in builtinOverride ?? LoadBuiltinManifests())
+        {
+            bool enabled = manifest.Required != PluginRequirement.Optional || !disabledBuiltins.Contains(manifest.Id);
+            Add(CreateItem(manifest, ctx.Engine, isBuiltin: true, enabled, null, $"builtin:{BuiltinKey(manifest)}"));
+        }
+
+        ScanDirectory(ctx.ActivePluginsDir, ctx.Engine, isEnabled: true, Add);
+        ScanDirectory(ctx.DisabledPluginsDir, ctx.Engine, isEnabled: false, Add);
 
         return byKey.Values
-            .Where(item => includeIncompatible || item.IsCompatible)
             .OrderBy(item => item.Manifest.LoadOrder)
             .ThenBy(item => item.Manifest.Id, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Manifest.Engine.ToString(), StringComparer.OrdinalIgnoreCase)
@@ -92,6 +90,8 @@ public static class PluginCatalog
             throw new FormatException($"'{sourceLabel}': 'assembly' is required for DLL payload.");
 
         manifest.Dependencies ??= Array.Empty<string>();
+        if (manifest.Dependencies.Any(string.IsNullOrWhiteSpace))
+            throw new FormatException($"'{sourceLabel}': dependency ids cannot be empty.");
         manifest.DefaultConfigs ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         PluginConfig.ValidateManifest(manifest);
         return manifest;
@@ -123,7 +123,7 @@ public static class PluginCatalog
         string rootDir,
         EEngineKind projectEngine,
         bool isEnabled,
-        Dictionary<string, PluginItem> byKey)
+        Action<PluginItem> add)
     {
         if (!Directory.Exists(rootDir))
             return;
@@ -138,7 +138,7 @@ public static class PluginCatalog
                 continue;
 
             var manifest = ParseManifest(File.ReadAllText(manifestPath), manifestPath);
-            AddChecked(byKey, manifest.Id, CreateItem(manifest, projectEngine, isBuiltin: false, isEnabled, dir, manifestPath));
+            add(CreateItem(manifest, projectEngine, isBuiltin: false, isEnabled, dir, manifestPath));
         }
     }
 

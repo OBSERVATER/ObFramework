@@ -9,7 +9,7 @@
   "assembly": "",
   "dependencies": [],
   "loadOrder": 20,
-  "required": false,
+  "required": "Optional",
   "defaultConfigs": {
     "RandomSeed": "Auto"
   },

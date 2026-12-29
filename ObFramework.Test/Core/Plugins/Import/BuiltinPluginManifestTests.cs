@@ -17,22 +17,23 @@ namespace ObFramework.Test.Core.Plugins.Import;
 /// turns them into plugins.ini and GeneratedPluginRegistry.g.cs.
 /// </summary>
 [TestFixture]
-public sealed class BuiltinPluginManifestTests
+public sealed partial class BuiltinPluginManifestTests
 {
-    private string _root = null!;
+    private string _workspace = null!;
+    private string _root => Path.Combine(_workspace, "game");
 
     [SetUp]
     public void SetUp()
     {
-        _root = Path.Combine(Path.GetTempPath(), "obf_builtin_" + Guid.NewGuid().ToString("N"));
+        _workspace = Path.Combine(Path.GetTempPath(), "obf_builtin_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
     }
 
     [TearDown]
     public void TearDown()
     {
-        if (Directory.Exists(_root))
-            Directory.Delete(_root, recursive: true);
+        if (Directory.Exists(_workspace))
+            Directory.Delete(_workspace, recursive: true);
     }
 
     [Test]
@@ -40,7 +41,8 @@ public sealed class BuiltinPluginManifestTests
     {
         var manifests = PluginCatalog.LoadBuiltinManifests();
 
-        Assert.That(manifests, Is.Not.Empty, "The CLI must embed every Plugins/**/manifest.json.");
+        Assert.That(manifests, Has.Count.EqualTo(11), "The CLI must embed every Plugins/**/manifest.json.");
+        Assert.That(manifests.Single(x => x.Id == "obf.communication").Required, Is.EqualTo(PluginRequirement.Editor));
         var names = typeof(PluginCatalog).Assembly.GetManifestResourceNames()
             .Where(name => name.StartsWith(PluginCatalog.BuiltinManifestsResourcePrefix, StringComparison.Ordinal) &&
                            name.EndsWith(PluginCatalog.ManifestFileName, StringComparison.OrdinalIgnoreCase))
@@ -55,7 +57,7 @@ public sealed class BuiltinPluginManifestTests
             .ToList();
         Assert.That(duplicates, Is.Empty);
 
-        Assert.That(manifests.Any(m => m.Id == "obf.clock" && m.Required), Is.True, "obf.clock must be a required core plugin.");
+        Assert.That(manifests.Any(m => m.Id == "obf.clock" && m.Required == PluginRequirement.Runtime), Is.True, "obf.clock must be a required core plugin.");
     }
 
     [Test]
@@ -161,7 +163,7 @@ public sealed class BuiltinPluginManifestTests
         ctx.SetBuiltinEnabled("obf.clock", false);
         var afterManualDisable = PluginCatalog.Scan(ctx, includeIncompatible: false)
             .Single(x => x.Manifest.Id == "obf.clock");
-        Assert.That(afterManualDisable.Manifest.Required, Is.True);
+        Assert.That(afterManualDisable.Manifest.Required, Is.EqualTo(PluginRequirement.Runtime));
         Assert.That(afterManualDisable.IsEnabled, Is.True, "Required plugins ignore the disabledBuiltins list.");
 
         // Clear the manual entry so the assertion only observes what the command wrote.
@@ -277,6 +279,66 @@ public sealed class BuiltinPluginManifestTests
         Assert.Throws<FormatException>(() => PluginCatalog.ParseManifest(json.Replace("3", "0"), "bad default"));
         Assert.Throws<FormatException>(() => PluginCatalog.ParseManifest(json.Replace("positive-int", "invalid"), "bad rule"));
         Assert.Throws<FormatException>(() => PluginCatalog.ParseManifest(json.Replace("count", "unknown"), "missing key"));
+    }
+
+    [Test]
+    public void ExternalEntriesShareTheEngineFilterAndOnlyTheCompatibleEntryIsRemoved()
+    {
+        var ctx = CreateProject(EEngineKind.Unity);
+        foreach (var engine in new[] { "Godot", "Unity" })
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(ctx.ActivePluginsDir, engine));
+            File.WriteAllText(Path.Combine(directory.FullName, "manifest.json"),
+                $$"""{"id":"game.ui","engine":"{{engine}}","entryType":"Game.{{engine}}UI"}""");
+        }
+        Assert.That(PluginCatalog.Scan(ctx).Single(x => x.Manifest.Id == "game.ui").Manifest.Engine,
+            Is.EqualTo(EEngineKind.Unity));
+        Assert.That(PluginCatalog.Scan(ctx, true).Count(x => x.Manifest.Id == "game.ui"), Is.EqualTo(2));
+        PluginInstaller.Remove(ctx, "game.ui");
+        Assert.That(Directory.Exists(Path.Combine(ctx.ActivePluginsDir, "Godot")), Is.True);
+        Assert.That(Directory.Exists(Path.Combine(ctx.ActivePluginsDir, "Unity")), Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AnyAndEngineSpecificEntriesCannotBothClaimTheSameId(bool includeAll)
+    {
+        var ctx = CreateProject(EEngineKind.Unity);
+        var directory = Directory.CreateDirectory(Path.Combine(ctx.ActivePluginsDir, "custom"));
+        File.WriteAllText(Path.Combine(directory.FullName, "manifest.json"),
+            """{"id":"OBF.UI","engine":"Any","entryType":"Game.Custom"}""");
+        Assert.Throws<InvalidOperationException>(() => PluginCatalog.Scan(ctx, includeAll));
+    }
+
+    [Test]
+    public void OnlyCompatibleDependentsBlockDisableAndRemoval()
+    {
+        var ctx = CreateProject(EEngineKind.Unity);
+        foreach (var engine in new[] { "Any", "Unity", "Godot" })
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(ctx.ActivePluginsDir, engine));
+            File.WriteAllText(Path.Combine(dir.FullName, "manifest.json"), engine == "Any"
+                ? """{"id":"game.provider","engine":"Any","entryType":"Game.Provider"}"""
+                : $$"""{"id":"game.consumer","engine":"{{engine}}","entryType":"Game.Consumer","dependencies":["game.provider"]}""");
+        }
+        Assert.That(PluginCommand.Toggle(ctx, "game.provider", false), Is.EqualTo(1));
+        Assert.Throws<InvalidOperationException>(() => PluginInstaller.Remove(ctx, "game.provider"));
+        Assert.That(PluginCommand.Toggle(ctx, "game.consumer", false), Is.Zero);
+        Assert.That(PluginCommand.Toggle(ctx, "game.provider", false), Is.Zero);
+        Assert.That(PluginCommand.Toggle(ctx, "game.consumer", true), Is.EqualTo(1));
+        PluginInstaller.Remove(ctx, "game.provider");
+        Assert.That(PluginCatalog.Scan(ctx).Any(x => x.Manifest.Id == "game.provider"), Is.False);
+        Assert.That(Directory.Exists(Path.Combine(ctx.ActivePluginsDir, "Godot")), Is.True);
+    }
+
+    [Test]
+    public void GodotUiRequiresResourceBeforeEnableAndUntilDisabled()
+    {
+        var ctx = CreateProject(EEngineKind.Godot);
+        Assert.That(PluginCommand.Toggle(ctx, "obf.resource", false), Is.EqualTo(1));
+        Assert.That(PluginCommand.Toggle(ctx, "obf.ui", false), Is.Zero);
+        Assert.That(PluginCommand.Toggle(ctx, "obf.resource", false), Is.Zero);
+        Assert.That(PluginCommand.Toggle(ctx, "obf.ui", true), Is.EqualTo(1));
     }
 
     private PluginContext CreateProject(EEngineKind engine)

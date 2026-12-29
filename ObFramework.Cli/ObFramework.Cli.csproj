@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <StartupObject>ObFramework.Cli.Program</StartupObject>
+    <DefineConstants>$(DefineConstants);OBF_CLI</DefineConstants>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>ob</ToolCommandName>
     <PackageOutputPath>./nupkg</PackageOutputPath>
@@ -33,6 +34,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Templates\*.tpl" LogicalName="%(Filename)%(Extension)" />
+    <Compile Include="../ObFramework.Adapter.Unity/EditorDeploy/ObfEditorStatus.cs" Link="Commands/Editor/ObfEditorStatus.cs" />
+    <EmbeddedResource Include="../ObFramework.Adapter.Unity/EditorDeploy/ObfEditorStatus.cs" LogicalName="ObFramework.Cli.GodotEditorDeploy/ObfEditorStatus.cs" WithCulture="false" />
     <EmbeddedResource Include="Resources\LubanTemplates\cs-newtonsoft-json\*.sbn"
                       LogicalName="ObFramework.Cli.LubanTemplates/cs-newtonsoft-json/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\UnityDeployPlan\deploy-manifest.json"
@@ -58,6 +61,9 @@
   </Target>
 
   <ItemGroup>
+    <EmbeddedResource Include="../Plugins/Core/Communication/Protocol/editor.proto" LogicalName="ObFramework.Cli.Protocol.editor.proto" />
+    <EmbeddedResource Include="Commands/Proto/options.proto" LogicalName="ObFramework.Cli.Protocol.options.proto" />
+    <PackageReference Include="Google.Protobuf" Version="3.30.0" />
     <PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
     <PackageReference Include="SharpCompress" Version="0.50.9" />
     <PackageReference Include="NuGet.Versioning" Version="7.0.0" />

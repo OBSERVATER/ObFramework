@@ -121,6 +121,48 @@ public class SaveDiagnosticsPluginTest
         }
     }
 
+    private sealed class RenamePlayer : ISaveMigration
+    {
+        public int FromVersion => 1;
+        public void Migrate(Dictionary<string, byte[]> entries)
+        {
+            entries.Add("player", entries["old"]);
+            entries.Remove("old");
+        }
+    }
+
+    [Test]
+    public async Task LoadsLegacySlotMigratesAndRewritesCurrentVersion()
+    {
+        // MessagePack 3.1.12: version 1, key "old", nested Snapshot with Value = 42.
+        var store = new Store { Data = Convert.FromHexString("920181A36F6C64C402912A") };
+        var save = new SavePlugin(store, 2, new Dictionary<int, ISaveMigration> { [1] = new RenamePlayer() });
+        var host = new PluginHost(save);
+        await host.StartAsync();
+        Architecture.InitInterface(host.Context);
+        var architecture = Architecture.Interface;
+        try
+        {
+            save.Bind(architecture);
+            var model = architecture.GetModel<IPlayerModel>();
+            await save.LoadAsync("slot");
+            Assert.That(model.Value, Is.EqualTo(42));
+            await save.SaveAsync("slot");
+            var rewritten = MessagePackSerializer.Deserialize<SaveSlot>(store.Data);
+            Assert.That(rewritten.Version, Is.EqualTo(2));
+            Assert.That(rewritten.Data.Keys, Is.EquivalentTo(new[] { "player" }));
+            model.Value = 0;
+            await save.LoadAsync("slot");
+            Assert.That(model.Value, Is.EqualTo(42));
+        }
+        finally
+        {
+            await save.UnbindAsync();
+            architecture.Deinit();
+            await host.StopAsync();
+        }
+    }
+
     public sealed class Sink : ILogEventSink, IDisposable
     {
         public List<LogEvent> Events { get; } = new();

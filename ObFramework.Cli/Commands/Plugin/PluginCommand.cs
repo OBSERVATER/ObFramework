@@ -10,7 +10,7 @@ namespace ObFramework.Cli.Commands.Plugin;
 public sealed class PluginCommandSettings : CommandSettings
 {
     [CommandArgument(0, "[action]")]
-    [Description("Action: list, add, remove, enable, disable, sync, config")]
+    [Description("Action: list, add, remove, enable, disable, sync, generate, config")]
     public string Action { get; init; } = "list";
 
     [CommandArgument(1, "[target]")]
@@ -29,6 +29,14 @@ public sealed class PluginCommandSettings : CommandSettings
     [Description("Explicit project root or setup.json path")]
     public string? Project { get; init; }
 
+    [CommandOption("--target <PURPOSE>")]
+    [Description("Generation purpose: development (default) or distribution")]
+    public string? Purpose { get; init; }
+
+    [CommandOption("--output <DIRECTORY>")]
+    [Description("Separate output directory for distribution generation")]
+    public string? Output { get; init; }
+
     [CommandOption("--all")]
     [Description("Include plugins for other engines (list only)")]
     public bool All { get; init; }
@@ -43,6 +51,25 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
         if (settings.Arguments.Length != 0 && !settings.Action.Equals("config", StringComparison.OrdinalIgnoreCase))
             return Fail("Unexpected plugin arguments.");
 
+        if (settings.Action.Equals("generate", StringComparison.OrdinalIgnoreCase))
+        {
+            if (settings.Target != null || settings.Disabled || settings.All)
+                return Fail("Unexpected plugin generation arguments.");
+            switch (settings.Purpose?.ToLowerInvariant() ?? "development")
+            {
+                case "development" when settings.Output == null:
+                    return RunSync(ctx);
+                case "distribution" when !string.IsNullOrWhiteSpace(settings.Output):
+                    PluginGenerator.GenerateDistribution(ctx, settings.Output);
+                    AnsiConsole.MarkupLine($"[green]Generated distribution plugins in {Markup.Escape(settings.Output)}[/]");
+                    return 0;
+                default:
+                    return Fail("Use plugin generate --target development or plugin generate --target distribution --output <directory>.");
+            }
+        }
+        if (settings.Purpose != null || settings.Output != null)
+            return Fail("Only 'plugin generate' accepts --target and --output.");
+
         return settings.Action.ToLowerInvariant() switch
         {
             "list" => RunList(ctx, settings.All),
@@ -52,7 +79,7 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
             "sync" => RunSync(ctx),
             "add" => RunAdd(ctx, settings.Target, settings.Disabled),
             "remove" => RunRemove(ctx, settings.Target),
-            _ => Fail($"Unknown action '{settings.Action}'. Use: list, add, remove, enable, disable, sync, config.")
+            _ => Fail($"Unknown action '{settings.Action}'. Use: list, add, remove, enable, disable, sync, generate, config.")
         };
     }
 
@@ -65,6 +92,7 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
             .AddColumn("Origin")
             .AddColumn("Payload")
             .AddColumn("Engine")
+            .AddColumn("Required")
             .AddColumn("Status")
             .AddColumn("Dependencies");
 
@@ -83,6 +111,7 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
                 item.IsBuiltin ? "Builtin" : "External",
                 item.Manifest.PayloadType.ToString(),
                 item.Manifest.Engine.ToString(),
+                item.Manifest.Required.ToString(),
                 status,
                 deps);
         }
@@ -104,14 +133,14 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
         if (target == null)
             return Fail($"Plugin '{pluginId}' not found for engine '{ctx.Engine}'.");
 
+        if (!enable && target.Manifest.Required != PluginRequirement.Optional)
+            return Fail($"Cannot disable '{target.Manifest.Id}': it is required ({target.Manifest.Required}).");
+
         if (target.IsEnabled == enable)
             return RunSync(ctx);
 
         if (!enable)
         {
-            if (target.Manifest.Required)
-                return Fail($"Cannot disable '{target.Manifest.Id}': it is a required core plugin.");
-
             var dependents = PluginGraph.FindEnabledDependents(items, target.Manifest.Id);
             if (dependents.Count > 0)
                 return Fail($"Cannot disable '{target.Manifest.Id}': required by [{string.Join(", ", dependents)}].");
@@ -132,6 +161,7 @@ public sealed class PluginCommand : Command<PluginCommandSettings>
         }
 
         PluginConfig.ValidateExisting(ctx, items);
+        PluginGraph.SortEnabled(items.Select(item => item == target ? item with { IsEnabled = enable } : item).ToList());
         if (target.IsBuiltin)
         {
             ctx.SetBuiltinEnabled(target.Manifest.Id, enable);

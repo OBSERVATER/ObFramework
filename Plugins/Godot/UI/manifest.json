@@ -11,7 +11,7 @@
     "obf.resource"
   ],
   "loadOrder": 50,
-  "required": false,
+  "required": "Optional",
   "defaultConfigs": {
     "CacheCapacity": "10"
   },

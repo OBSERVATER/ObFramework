@@ -81,14 +81,22 @@ internal sealed class GodotTestInitStep : IPipelineStep<InitContext>
                 && !((string?)item.Attribute("ExcludeAssets") ?? (string?)item.Element(ns + "ExcludeAssets") ?? "")
                     .Split(';').Any(asset => asset.Trim().Equals("analyzers", StringComparison.OrdinalIgnoreCase) ||
                                             asset.Trim().Equals("all", StringComparison.OrdinalIgnoreCase)));
-        if ((hasRuntime || installRuntime) && !adapterSuppliesAnalyzers && !references.Contains("ObFramework.Generator"))
+        if (hasRuntime && !adapterSuppliesAnalyzers && !references.Contains("ObFramework.Generator"))
             items.Add(new XElement(ns + "Analyzer", new XAttribute("Include", "Tests/Analyzers/ObFramework.Generator.dll")));
 
+        // Godot loads the game as a library. Its editor cannot rely on the developer's NuGet cache.
+        var oldProperties = project.Elements(ns + "PropertyGroup").SingleOrDefault(group => (string?)group.Attribute("Label") == Label);
+        var needsPluginAssemblies = installRuntime || references.Overlaps(new[] { "ObFramework.Godot", "ObFramework.Plugins.Godot", "ObFramework.Plugins.Core" });
+        var properties = needsPluginAssemblies
+            ? new XElement(ns + "PropertyGroup", new XAttribute("Label", Label),
+                new XElement(ns + "CopyLocalLockFileAssemblies", new XAttribute("Condition", "'$(CopyLocalLockFileAssemblies)' == ''"), "true"))
+            : null;
         var import = new XElement(ns + "Import", new XAttribute("Label", Label), new XAttribute("Project", ManagedTestScaffold.SettingsFile));
-        if (XNode.DeepEquals(oldItems, items) && XNode.DeepEquals(oldImport, import)) return;
+        if (XNode.DeepEquals(oldProperties, properties) && XNode.DeepEquals(oldItems, items) && XNode.DeepEquals(oldImport, import)) return;
+        oldProperties?.Remove();
         oldItems?.Remove();
         oldImport?.Remove();
-        project.Add(import, items);
+        project.Add(import, properties, items);
         ManagedTestScaffold.WriteText(path, document.ToString(SaveOptions.DisableFormatting), overwrite: true);
     }
 

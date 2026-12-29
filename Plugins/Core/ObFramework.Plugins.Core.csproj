@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Engine-neutral built-in ObFramework plugins: Clock, Diagnostics, Config, GAS, Random, Save and the shared UI/Resource plugin implementations.</Description>
+    <Description>Engine-neutral built-in ObFramework plugins: Clock, Communication, Diagnostics, Config, GAS, Random, Save and the shared UI/Resource plugin implementations.</Description>
     <PackageTags>ObFramework;Plugins;Core</PackageTags>
     <TargetFramework>netstandard2.1</TargetFramework>
     <Nullable>enable</Nullable>
@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Framework\ObFramework.csproj" />
+    <Compile Include="..\..\Framework\Integrated\Save\ModuleInitializerAttribute.cs" Link="Communication\ModuleInitializerAttribute.cs" />
   </ItemGroup>
 
   <!-- UnrealSharp also compiles plugin sources in the host's woven adapter assembly. -->

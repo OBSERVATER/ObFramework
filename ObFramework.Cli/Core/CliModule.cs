@@ -1,5 +1,7 @@
-﻿using ObFramework.Cli.Commands;
+using ObFramework.Cli.Commands;
 using ObFramework.Cli.Commands.Plugin;
+using ObFramework.Cli.Commands.Editor;
+using ObFramework.Cli.Commands.Proto;
 using ObFramework.Cli.Commands.Reference;
 using ObFramework.Cli.Commands.Table;
 using ObFramework.Cli.Commands.Update;
@@ -54,6 +56,12 @@ namespace ObFramework.Cli.Core
                     .WithData(_session);
                 config.AddCommand<DoctorCommand>("doctor")
                     .WithDescription("diagnostics if project initialized normally.")
+                    .WithData(_session);
+                config.AddCommand<EditorCommand>("editor")
+                    .WithDescription("Query a running project editor")
+                    .WithData(_session);
+                config.AddCommand<ProtoCommand>("proto")
+                    .WithDescription("Generate MessagePack contracts and service clients from .proto files")
                     .WithData(_session);
                 config.AddCommand<PluginCommand>("plugin")
                     .WithDescription("Manage project plugins")

@@ -9,7 +9,7 @@
   "assembly": "",
   "dependencies": [],
   "loadOrder": 10,
-  "required": false,
+  "required": "Optional",
   "defaultConfigs": {
     "MaxFileSizeMB": "10",
     "MaxFileCount": "10",

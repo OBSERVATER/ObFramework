@@ -27,3 +27,9 @@ OBF136 | ObFramework.CDE | Error | CdeDiagnostics.RelayCommandCanExecuteMissing
 OBF137 | ObFramework.CDE | Error | CdeDiagnostics.RelayCommandCanExecuteInvalid
 OBF138 | ObFramework.CDE | Warning | CdeDiagnostics.RelayCommandOptionIgnored
 OBF139 | ObFramework.CDE | Error | CdeDiagnostics.GeneratedCommandCollision
+OBF150 | ObFramework.Communication | Error | CommunicationGenerator.Declaration
+OBF151 | ObFramework.Communication | Error | CommunicationGenerator.Parameters
+OBF152 | ObFramework.Communication | Error | CommunicationGenerator.Message
+OBF153 | ObFramework.Communication | Error | CommunicationGenerator.Result
+OBF154 | ObFramework.Communication | Error | CommunicationGenerator.Ambiguous
+OBF155 | ObFramework.Communication | Error | CommunicationGenerator.Duplicate

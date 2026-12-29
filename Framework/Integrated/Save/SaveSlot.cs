@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace ObFramework.Integrated.Save
 {
     [MessagePackObject(AllowPrivate = true)]
-    internal class SaveSlot
+    internal partial class SaveSlot
     {
         [Key(0)]
         public int Version { get; set; } = 1;

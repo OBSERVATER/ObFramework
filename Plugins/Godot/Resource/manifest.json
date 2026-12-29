@@ -9,6 +9,6 @@
   "assembly": "",
   "dependencies": [],
   "loadOrder": 25,
-  "required": false,
+  "required": "Optional",
   "defaultConfigs": {}
 }
