@@ -6,8 +6,10 @@ namespace ObFramework.Plugins.UI
     /// Marks a View field as observable state. The source generator emits a public PascalCase
     /// property over the single decorated backing field, with an equality check and change
     /// notifications consumed by generated engine bindings and CanExecute dependencies.
+    /// On an expression-bodied read-only property, the generator infers notifications from
+    /// observable inputs on the same View. The getter is evaluated normally, without caching.
     /// </summary>
-    [AttributeUsage(AttributeTargets.Field)]
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
     public sealed class ObservablePropertyAttribute : Attribute
     {
     }

@@ -12,6 +12,108 @@ public class CDEGeneratorTests
 {
     #region Observable properties
 
+    [Test]
+    public void ComputedNotificationsMergeAcrossPartialDeclarationsAndKeepCommandsExplicit()
+    {
+        var compilation = CompileAndAssertClean("""
+            using ObFramework.Plugins.UI;
+            namespace CdeSample
+            {
+                public partial class Cart : AUIView
+                {
+                    [ObservableProperty, NotifyPropertyChangedFor(nameof(Total))]
+                    [NotifyPropertyChangedFor("Price")]
+                    [NotifyPropertyChangedFor(nameof(Manual))]
+                    [NotifyCanExecuteChangedFor(nameof(BuyCommand))]
+                    private int _price;
+
+                    [ObservableProperty] private int _quantity;
+                    [RelayCommand(CanExecute = nameof(CanBuy))] private void Buy() { }
+                    private bool CanBuy() => Total > 0;
+                }
+            }
+            """, """
+            using System;
+            using System.Collections.Generic;
+            using System.Linq;
+            using ObFramework.Plugins.UI;
+            namespace CdeSample
+            {
+                public partial class Cart
+                {
+                    [ObservableProperty] public string Label => Available ? $"{Format(Total)}!" : "-";
+                    [ObservableProperty] public bool Available { get => Total > 0; }
+                    [ObservableProperty] public int Total => this.Price * Quantity;
+                    [ObservableProperty] public int Extra => Manual + 3;
+                    [ObservableProperty] public string Name => nameof(Quantity);
+                    [ObservableProperty] public bool Shadow => 1 is int Quantity && Quantity > 0;
+                    public int Manual => Price * 2;
+                    private string Format(int value) => "$" + value;
+                }
+
+                public static class Exercise
+                {
+                    public static void Run()
+                    {
+                        var cart = new Cart();
+                        var changed = new List<string>();
+                        var commands = new List<string>();
+                        cart.PropertyChanged += changed.Add;
+                        cart.CommandStateChanged += commands.Add;
+                        cart.Price = 3;
+                        Check("Price", "Total", "Available", "Label", "Manual", "Extra");
+                        if (cart.Extra != 9 || cart.Label != "-" || !commands.SequenceEqual(new[] { "BuyCommand" }))
+                            throw new Exception("Wrong initial calculation or explicit command change");
+                        commands.Clear();
+                        cart.Quantity = 4;
+                        Check("Quantity", "Total", "Available", "Label");
+                        if (cart.Label != "$12!" || commands.Count != 0 || !new Cart.BuyCommand(cart).CanExecute())
+                            throw new Exception("Wrong final calculation or inferred command change");
+                        cart.Quantity = 4;
+                        Check();
+
+                        void Check(params string[] expected)
+                        {
+                            if (!changed.OrderBy(x => x).SequenceEqual(expected.OrderBy(x => x)))
+                                throw new Exception(string.Join(",", changed));
+                            changed.Clear();
+                        }
+                    }
+                }
+            }
+            """);
+        CdeTestHarness.RunExercise(compilation);
+    }
+
+    [TestCase("int A => B; [ObservableProperty] int B => A;", "OBF122", "A")]
+    [TestCase("int A => A;", "OBF122", "A")]
+    [TestCase("int this[int index] => Count;", "OBF121", "this")]
+    [TestCase("int A { get; set; }", "OBF121", "A")]
+    [TestCase("int A { get { return Count; } }", "OBF121", "A")]
+    [TestCase("int A => Hidden(); int Hidden() => Count;", "OBF123", "Hidden()")]
+    [TestCase("int A => Hidden(Count); int Hidden(int n) => Items.Length;", "OBF123", "Hidden(Count)")]
+    [TestCase("int A => Hidden(Count); int Hidden(int n) => Price; [ObservableProperty] int _price;", "OBF123", "Hidden(Count)")]
+    [TestCase("int A => Hidden(1); int Hidden(int n) => Count + n;", "OBF123", "Hidden(1)")]
+    [TestCase("int A => Items.Length;", "OBF123", "Items.Length")]
+    [TestCase("int A => Items[0];", "OBF123", "Items[0]")]
+    public void ComputedDiagnosticsPointToTheProblemAndSuggestExplicitNotification(string member, string id, string span)
+    {
+        var compilation = CdeTestHarness.Compile($$"""
+            using ObFramework.Plugins.UI;
+            public partial class Sample : AUIView
+            {
+                [ObservableProperty] private int _count;
+                [ObservableProperty] private int[] _items = new int[1];
+                [ObservableProperty] {{member}}
+            }
+            """, emit: false);
+        var diagnostic = compilation.GeneratorDiagnostics.Single();
+        Assert.That(diagnostic.Id, Is.EqualTo(id));
+        Assert.That(diagnostic.Severity, Is.EqualTo(id == "OBF123" ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error));
+        Assert.That(diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan), Is.EqualTo(span));
+        Assert.That(diagnostic.GetMessage(), Does.Contain("NotifyPropertyChangedFor"));
+    }
+
     private const string ObservablePropertySource = """
         using System;
         using System.Collections.Generic;
@@ -684,9 +786,9 @@ public class CDEGeneratorTests
 
     #endregion
 
-    private static CdeCompilation CompileAndAssertClean(string source)
+    private static CdeCompilation CompileAndAssertClean(string source, params string[] additionalSources)
     {
-        var compilation = CdeTestHarness.Compile(source);
+        var compilation = CdeTestHarness.Compile(source, true, additionalSources);
         Assert.That(
             compilation.GeneratorDiagnostics,
             Is.Empty,

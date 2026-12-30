@@ -27,7 +27,7 @@ internal sealed class CdeCompilation
 /// </summary>
 internal static class CdeTestHarness
 {
-    public static CdeCompilation Compile(string source, bool emit = true)
+    public static CdeCompilation Compile(string source, bool emit = true, params string[] additionalSources)
     {
         var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9);
         var trustedPlatformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")
@@ -41,7 +41,7 @@ internal static class CdeTestHarness
 
         var compilation = CSharpCompilation.Create(
             "CdeSample_" + Guid.NewGuid().ToString("N"),
-            new[] { CSharpSyntaxTree.ParseText(source, parseOptions) },
+            new[] { source }.Concat(additionalSources).Select(text => CSharpSyntaxTree.ParseText(text, parseOptions)),
             references,
             new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,

@@ -17,6 +17,9 @@ OBF114 | ObFramework.CDE | Error | CdeDiagnostics.ObservableMemberCollision
 OBF115 | ObFramework.CDE | Error | CdeDiagnostics.DuplicateObservableProperty
 OBF116 | ObFramework.CDE | Error | CdeDiagnostics.ObservableFieldNameInvalid
 OBF120 | ObFramework.CDE | Error | CdeDiagnostics.NotifyTargetInvalid
+OBF121 | ObFramework.CDE | Error | CdeDiagnostics.ComputedPropertyInvalid
+OBF122 | ObFramework.CDE | Error | CdeDiagnostics.ComputedPropertyCycle
+OBF123 | ObFramework.CDE | Warning | CdeDiagnostics.ComputedPropertyOpaque
 OBF130 | ObFramework.CDE | Error | CdeDiagnostics.RelayCommandKindUnsupported
 OBF131 | ObFramework.CDE | Error | CdeDiagnostics.RelayCommandStatic
 OBF132 | ObFramework.CDE | Error | CdeDiagnostics.RelayCommandGeneric

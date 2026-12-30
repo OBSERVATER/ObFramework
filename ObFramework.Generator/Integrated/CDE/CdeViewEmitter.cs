@@ -27,7 +27,7 @@ namespace ObFramework.Generator.Integrated.CDE
 
         public ImmutableArray<Diagnostic> Diagnostics => _diagnostics.ToImmutableArray();
 
-        public string? Emit(ImmutableArray<IFieldSymbol> fields, ImmutableArray<IMethodSymbol> methods)
+        public string? Emit(ImmutableArray<IFieldSymbol> fields, ImmutableArray<IMethodSymbol> methods, List<IPropertySymbol> computed)
         {
             var properties = new List<ObservablePropertyModel>();
             foreach (var field in fields)
@@ -35,6 +35,14 @@ namespace ObFramework.Generator.Integrated.CDE
                 var model = AnalyzeField(field);
                 if (model != null)
                     properties.Add(model);
+            }
+
+            if (computed.Count > 0)
+            {
+                var dependencies = new CdeDependencies(_compilation, _propertyOwners, _diagnostics);
+                dependencies.Analyze(computed, properties.SelectMany(property => property.PropertyTargets));
+                foreach (var property in properties)
+                    dependencies.Expand(property.PropertyName, property.PropertyTargets);
             }
 
             var commands = new List<RelayCommandModel>();

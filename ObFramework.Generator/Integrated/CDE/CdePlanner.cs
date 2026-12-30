@@ -37,18 +37,24 @@ namespace ObFramework.Generator.Integrated.CDE
         public ImmutableArray<CdeSource> Sources { get; }
     }
 
-    /// <summary>Groups attributed fields and methods by owning View and emits one partial per View.</summary>
+    /// <summary>Groups observable members and methods by owning View and emits one partial per View.</summary>
     internal static class CdePlanner
     {
         public static CdePlan Plan(
-            ImmutableArray<IFieldSymbol> fields,
+            ImmutableArray<ISymbol> members,
             ImmutableArray<IMethodSymbol> methods,
             Compilation compilation,
             CancellationToken cancellationToken)
         {
             var groups = new Dictionary<INamedTypeSymbol, ViewGroup>(SymbolEqualityComparer.Default);
-            foreach (var field in OrderFields(fields))
-                GetGroup(groups, field.ContainingType).Fields.Add(field);
+            foreach (var member in OrderMembers(members))
+            {
+                var group = GetGroup(groups, member.ContainingType);
+                if (member is IFieldSymbol field)
+                    group.Fields.Add(field);
+                else if (member is IPropertySymbol property)
+                    group.Computed.Add(property);
+            }
             foreach (var method in OrderMethods(methods))
                 GetGroup(groups, method.ContainingType).Methods.Add(method);
 
@@ -61,7 +67,7 @@ namespace ObFramework.Generator.Integrated.CDE
                     continue;
 
                 var emitter = new CdeViewEmitter(compilation, group.View);
-                var text = emitter.Emit(group.Fields.ToImmutableArray(), group.Methods.ToImmutableArray());
+                var text = emitter.Emit(group.Fields.ToImmutableArray(), group.Methods.ToImmutableArray(), group.Computed);
                 diagnostics.AddRange(emitter.Diagnostics);
                 if (text == null)
                     continue;
@@ -79,9 +85,9 @@ namespace ObFramework.Generator.Integrated.CDE
             return group;
         }
 
-        private static IEnumerable<IFieldSymbol> OrderFields(ImmutableArray<IFieldSymbol> fields)
+        private static IEnumerable<ISymbol> OrderMembers(ImmutableArray<ISymbol> members)
         {
-            return fields
+            return members
                 .OrderBy(static field => field.ContainingType.ToDisplayString(), StringComparer.Ordinal)
                 .ThenBy(static field => GetFilePath(field), StringComparer.Ordinal)
                 .ThenBy(static field => GetStart(field))
@@ -187,6 +193,8 @@ namespace ObFramework.Generator.Integrated.CDE
             public INamedTypeSymbol View { get; }
 
             public List<IFieldSymbol> Fields { get; } = new List<IFieldSymbol>();
+
+            public List<IPropertySymbol> Computed { get; } = new List<IPropertySymbol>();
 
             public List<IMethodSymbol> Methods { get; } = new List<IMethodSymbol>();
         }

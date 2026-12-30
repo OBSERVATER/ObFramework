@@ -85,6 +85,21 @@ namespace ObFramework.Generator.Integrated.CDE
             "Notification target name is invalid",
             "Field '{0}' declares [{1}] with an empty target name; use nameof(...) or a non-empty property/command name");
 
+        public static readonly DiagnosticDescriptor ComputedPropertyInvalid = Error(
+            "OBF121",
+            "Invalid observable computed property",
+            "Use a read-only instance property with an expression getter instead of '{0}' or remove [ObservableProperty] and apply [NotifyPropertyChangedFor] to its source fields");
+
+        public static readonly DiagnosticDescriptor ComputedPropertyCycle = Error(
+            "OBF122",
+            "Circular computed property dependency",
+            "Break the getter cycle '{0}' before declaring explicit dependencies with [NotifyPropertyChangedFor]");
+
+        public static readonly DiagnosticDescriptor ComputedPropertyOpaque = Warning(
+            "OBF123",
+            "Computed property has an opaque dependency",
+            "Cannot infer all inputs of '{0}'. Pass observable values directly or apply [NotifyPropertyChangedFor(nameof({0}))] to source fields and explicitly notify external changes.");
+
         public static readonly DiagnosticDescriptor RelayCommandKindUnsupported = Error(
             "OBF130",
             "Relay command must be an ordinary method",

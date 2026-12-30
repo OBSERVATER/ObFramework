@@ -17,12 +17,12 @@ namespace ObFramework.Generator.Integrated.CDE
     {
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            var observableFields = context.SyntaxProvider
+            var observableMembers = context.SyntaxProvider
                 .CreateSyntaxProvider(
-                    static (node, _) => IsAttributedFieldCandidate(node),
-                    static (syntaxContext, cancellationToken) => GetAttributedField(syntaxContext, cancellationToken))
-                .Where(static field => field != null)
-                .Select(static (field, _) => field!);
+                    static (node, _) => IsObservableMemberCandidate(node),
+                    static (syntaxContext, cancellationToken) => GetObservableMember(syntaxContext, cancellationToken))
+                .Where(static member => member != null)
+                .Select(static (member, _) => member!);
 
             var relayMethods = context.SyntaxProvider
                 .CreateSyntaxProvider(
@@ -31,7 +31,7 @@ namespace ObFramework.Generator.Integrated.CDE
                 .Where(static method => method != null)
                 .Select(static (method, _) => method!);
 
-            var plan = observableFields
+            var plan = observableMembers
                 .Collect()
                 .Combine(relayMethods.Collect())
                 .Combine(context.CompilationProvider)
@@ -47,8 +47,11 @@ namespace ObFramework.Generator.Integrated.CDE
             });
         }
 
-        private static bool IsAttributedFieldCandidate(SyntaxNode node)
+        private static bool IsObservableMemberCandidate(SyntaxNode node)
         {
+            if (node is PropertyDeclarationSyntax { AttributeLists: { Count: > 0 } } or
+                IndexerDeclarationSyntax { AttributeLists: { Count: > 0 } })
+                return true;
             if (node is not VariableDeclaratorSyntax declarator)
                 return false;
             if (declarator.Parent is not VariableDeclarationSyntax declaration)
@@ -61,12 +64,10 @@ namespace ObFramework.Generator.Integrated.CDE
             return node is MethodDeclarationSyntax { AttributeLists: { Count: > 0 } };
         }
 
-        private static IFieldSymbol? GetAttributedField(GeneratorSyntaxContext syntaxContext, System.Threading.CancellationToken cancellationToken)
+        private static ISymbol? GetObservableMember(GeneratorSyntaxContext syntaxContext, System.Threading.CancellationToken cancellationToken)
         {
-            var declarator = (VariableDeclaratorSyntax)syntaxContext.Node;
-            if (syntaxContext.SemanticModel.GetDeclaredSymbol(declarator, cancellationToken) is not IFieldSymbol field)
-                return null;
-            return CdeSymbols.HasAttribute(field, CdeSymbols.ObservablePropertyAttribute) ? field : null;
+            var member = syntaxContext.SemanticModel.GetDeclaredSymbol(syntaxContext.Node, cancellationToken);
+            return member != null && CdeSymbols.HasAttribute(member, CdeSymbols.ObservablePropertyAttribute) ? member : null;
         }
 
         private static IMethodSymbol? GetAttributedMethod(GeneratorSyntaxContext syntaxContext, System.Threading.CancellationToken cancellationToken)
