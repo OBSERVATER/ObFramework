@@ -74,6 +74,71 @@ public class UICommandRuntimeTest
         return host;
     }
 
+    private sealed class FailingCloseView : AUIView
+    {
+        protected override void OnClose() => throw new InvalidOperationException("close failed");
+    }
+
+    [Test]
+    public void CloseFailureStillClearsDataAndCancelsAllPendingCommands()
+    {
+        using var view = new FailingCloseView();
+        view.OpenView(new TestData("open"));
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        using var registration = first.Token.Register(() => throw new ApplicationException());
+        view.RegisterCommandCancellation("first", first);
+        view.RegisterCommandCancellation("second", second);
+
+        var error = Assert.Throws<InvalidOperationException>(() => view.CloseView());
+        Assert.That(error!.Message, Is.EqualTo("close failed"));
+        Assert.That(view.Data, Is.Null);
+        Assert.That(first.IsCancellationRequested, Is.True);
+        Assert.That(second.IsCancellationRequested, Is.True);
+    }
+
+    [Test]
+    public void ConcurrentFirstExecutionsShareOneRunningGuard()
+    {
+        using var view = new CommandView();
+        var started = 0;
+        Parallel.For(0, 16, _ =>
+        {
+            if (view.TryBeginCommandExecution("load", allowConcurrent: false))
+                Interlocked.Increment(ref started);
+        });
+        Assert.That(started, Is.EqualTo(1));
+        view.EndCommandExecution("load");
+        Assert.That(view.IsCommandRunning("load"), Is.False);
+    }
+
+    [Test]
+    public async Task CompletionDuringCloseDoesNotDisposeTheSourceInsideItsCallback()
+    {
+        using var view = new CommandView();
+        var command = new CommandView.AsyncCommand(view);
+        var run = command.Execute(CancellationToken.None).AsTask();
+        var callbacks = 0;
+        var completed = false;
+        var tokenUsable = false;
+        using var registration = view.LastToken.Register(() =>
+        {
+            callbacks++;
+            view.Gate.TrySetResult(true);
+            completed = run.Wait(TimeSpan.FromSeconds(5));
+            tokenUsable = view.LastToken.WaitHandle.WaitOne(0);
+        });
+
+        view.CloseView();
+        view.Gate.TrySetResult(true);
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+        view.CloseView();
+        Assert.That(callbacks, Is.EqualTo(1));
+        Assert.That(completed, Is.True);
+        Assert.That(tokenUsable, Is.True);
+        Assert.That(command.IsRunning, Is.False);
+    }
+
     [Test]
     public async Task DuplicateAsyncExecutionIsRejectedUnlessConcurrencyIsAllowed()
     {
@@ -98,14 +163,18 @@ public class UICommandRuntimeTest
             Assert.That(view.IsCommandRunning(nameof(CommandView.AsyncCommand)), Is.False);
 
             var concurrentView = view;
+            concurrentView.Gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            concurrentView.Started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var concurrentCommand = new CommandView.AsyncCommand(concurrentView, allowConcurrent: true);
             var third = concurrentCommand.Execute(CancellationToken.None).AsTask();
             await concurrentView.Started.Task;
             var fourth = concurrentCommand.Execute(CancellationToken.None).AsTask();
             Assert.That(concurrentView.Entered, Is.EqualTo(3), "opt-in concurrency must allow overlapping executions");
+            Assert.That(concurrentCommand.IsRunning, Is.True);
             concurrentView.Gate.TrySetResult(true);
             await third;
             await fourth;
+            Assert.That(concurrentCommand.IsRunning, Is.False);
         }
         finally
         {

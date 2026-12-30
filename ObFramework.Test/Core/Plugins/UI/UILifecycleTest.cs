@@ -15,6 +15,33 @@ public class UILifecycleTest
     }
 
     [Test]
+    public async Task CommandlessWindowKeepsEveryCallbackAcrossCacheCycles()
+    {
+        var adapter = new TestUIAdapter().Map<FirstView>();
+        var host = await StartAsync(adapter);
+        try
+        {
+            var ui = host.Context.Get<AUIPlugin>();
+            var view = await ui.OpenAsync<FirstView>();
+            for (var i = 1; i <= 10; i++)
+            {
+                Assert.That(view!.CountOf("open"), Is.EqualTo(i));
+                Assert.That(ui.Close(view), Is.True);
+                Assert.That(view.CountOf("close"), Is.EqualTo(i));
+                if (i < 10)
+                    Assert.That(await ui.OpenAsync<FirstView>(), Is.SameAs(view));
+            }
+            Assert.That(view!.CountOf("init"), Is.EqualTo(1));
+            await host.StopAsync();
+            Assert.That(view.CountOf("destroy"), Is.EqualTo(1));
+        }
+        finally
+        {
+            await host.StopAsync();
+        }
+    }
+
+    [Test]
     public async Task OnInitRunsOnceAndOnOpenRunsOnEveryOpenIncludingCacheReuse()
     {
         var adapter = new TestUIAdapter().Map<FirstView>().Map<SecondView>();

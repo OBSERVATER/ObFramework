@@ -14,9 +14,6 @@ namespace ObFramework.Plugins.UI
     /// </summary>
     public abstract class AUIView : IController, ICanSetArchitecture, IDisposable, IViewEnabled, IViewDisabled
     {
-        private readonly Dictionary<string, CommandExecutionState> _executions =
-            new Dictionary<string, CommandExecutionState>(StringComparer.Ordinal);
-
         private IArchitecture? _architecture;
         private IUIData? _data;
         private bool _initialized;
@@ -65,16 +62,17 @@ namespace ObFramework.Plugins.UI
         {
             if (_destroyed)
                 return;
-            var errors = new List<Exception>();
+            Exception? closeError = null;
             try { OnClose(); }
-            catch (Exception error) { errors.Add(error); }
+            catch (Exception error) { closeError = error; }
             try { CancelCommandsOnClose(); }
-            catch (Exception error) { errors.Add(error); }
-            _data = null;
-            if (errors.Count == 1)
-                throw errors[0];
-            if (errors.Count > 1)
-                throw new AggregateException("UI view close failed.", errors);
+            catch (Exception error) when (closeError != null)
+            {
+                throw new AggregateException("UI view close failed.", closeError, error);
+            }
+            finally { _data = null; }
+            if (closeError != null)
+                throw closeError;
         }
 
         internal void DestroyView()
@@ -87,11 +85,19 @@ namespace ObFramework.Plugins.UI
             {
                 PropertyChanged = null;
                 CommandStateChanged = null;
-                lock (_commandGate)
+                var commands = Volatile.Read(ref _commands);
+                if (commands != null)
                 {
-                    foreach (var execution in _executions.Values)
-                        execution.Clear();
-                    _executions.Clear();
+                    lock (commands)
+                    {
+                        commands.Running.Clear();
+                        if (commands.Cancellations != null)
+                        {
+                            foreach (var entry in commands.Cancellations)
+                                entry.Release();
+                            commands.Cancellations.Clear();
+                        }
+                    }
                 }
                 _data = null;
             }
@@ -184,15 +190,19 @@ namespace ObFramework.Plugins.UI
         // Command completions can resume on arbitrary threads (async continuations), while close
         // can request cancellation from the UI/main thread, so the per-View execution bookkeeping is
         // guarded. Business View state itself is not made thread-safe by the framework.
-        private readonly object _commandGate = new object();
+        private CommandState? _commands;
+
+        private CommandState Commands =>
+            LazyInitializer.EnsureInitialized(ref _commands, static () => new CommandState())!;
 
         /// <summary>True while at least one execution of the named command is running.</summary>
         public bool IsCommandRunning(string commandName)
         {
-            if (commandName == null)
+            var commands = Volatile.Read(ref _commands);
+            if (commandName == null || commands == null)
                 return false;
-            lock (_commandGate)
-                return _executions.TryGetValue(commandName, out var execution) && execution.Running;
+            lock (commands)
+                return commands.Running.ContainsKey(commandName);
         }
 
         internal bool TryBeginCommandExecution(string commandName, bool allowConcurrent)
@@ -200,20 +210,17 @@ namespace ObFramework.Plugins.UI
             if (string.IsNullOrEmpty(commandName))
                 throw new ArgumentException("Command name is required.", nameof(commandName));
 
-            CommandExecutionState execution;
-            bool changed;
-            lock (_commandGate)
+            var commands = Commands;
+            lock (commands)
             {
-                execution = GetOrCreateExecution(commandName);
-                if (!allowConcurrent && execution.Running)
+                commands.Running.TryGetValue(commandName, out var count);
+                if (!allowConcurrent && count != 0)
                     return false;
 
-                execution.RunningCount++;
-                changed = execution.RunningCount == 1;
+                commands.Running[commandName] = count + 1;
+                if (count != 0)
+                    return true;
             }
-
-            if (!changed)
-                return true;
 
             try
             {
@@ -223,10 +230,7 @@ namespace ObFramework.Plugins.UI
             {
                 // A display subscriber threw while the command was starting. Restore the Running
                 // state so the command is not blocked forever, then surface the binding error.
-                lock (_commandGate)
-                    execution.RunningCount--;
-                if (execution.RunningCount < 0)
-                    execution.RunningCount = 0;
+                commands.End(commandName);
                 throw;
             }
 
@@ -235,16 +239,7 @@ namespace ObFramework.Plugins.UI
 
         internal void EndCommandExecution(string commandName)
         {
-            bool changed;
-            lock (_commandGate)
-            {
-                if (!_executions.TryGetValue(commandName, out var execution) || execution.RunningCount == 0)
-                    return;
-                execution.RunningCount--;
-                changed = execution.RunningCount == 0;
-            }
-
-            if (!changed)
+            if (Volatile.Read(ref _commands)?.End(commandName) != true)
                 return;
 
             try
@@ -262,65 +257,79 @@ namespace ObFramework.Plugins.UI
         {
             if (source == null)
                 throw new ArgumentNullException(nameof(source));
-            lock (_commandGate)
-                GetOrCreateExecution(commandName).Cancellations.Add(source);
+            var commands = Commands;
+            lock (commands)
+                (commands.Cancellations ??= new List<Cancellation>()).Add(new Cancellation(source));
         }
 
         internal void ReleaseCommandCancellation(CancellationTokenSource source)
         {
             if (source == null)
                 return;
-            lock (_commandGate)
+            var commands = Volatile.Read(ref _commands);
+            if (commands == null)
+                return;
+            lock (commands)
             {
-                foreach (var execution in _executions.Values)
+                var entries = commands.Cancellations;
+                if (entries == null)
+                    return;
+                for (var i = 0; i < entries.Count; i++)
                 {
-                    if (execution.Cancellations.Remove(source))
-                        break;
+                    if (entries[i].Source != source)
+                        continue;
+                    entries[i].Release();
+                    entries.RemoveAt(i);
+                    return;
                 }
             }
-            source.Dispose();
         }
 
-        private int CancelCommandsOnClose()
+        private void CancelCommandsOnClose()
         {
-            CancellationTokenSource[] pending;
-            lock (_commandGate)
+            var commands = Volatile.Read(ref _commands);
+            if (commands == null)
+                return;
+
+            List<Cancellation>? pending = null;
+            lock (commands)
             {
-                var sources = new List<CancellationTokenSource>();
-                foreach (var execution in _executions.Values)
-                    sources.AddRange(execution.Cancellations);
-                pending = sources.ToArray();
+                if (commands.Cancellations == null)
+                    return;
+                foreach (var entry in commands.Cancellations)
+                {
+                    if (entry.Requested)
+                        continue;
+                    entry.Requested = true;
+                    (pending ??= new List<Cancellation>()).Add(entry);
+                }
             }
 
-            var cancelled = 0;
-            foreach (var source in pending)
+            if (pending == null)
+                return;
+            foreach (var entry in pending)
             {
-                try
+                lock (commands)
                 {
-                    source.Cancel();
-                    cancelled++;
+                    if (entry.Released)
+                        continue;
+                    entry.Cancelling = true;
                 }
-                catch (ObjectDisposedException)
-                {
-                    // The execution already completed and released its token source.
-                }
+                try { entry.Source.Cancel(); }
                 catch (AggregateException)
                 {
-                    // A cancellation callback threw; cooperative cancellation was still requested.
-                    cancelled++;
+                    // A callback threw. Continue cancelling the other executions.
+                }
+                finally
+                {
+                    lock (commands)
+                    {
+                        entry.Cancelling = false;
+                        if (entry.Released)
+                            entry.Source.Dispose();
+                    }
                 }
             }
-            return cancelled;
-        }
-
-        private CommandExecutionState GetOrCreateExecution(string commandName)
-        {
-            if (!_executions.TryGetValue(commandName, out var execution))
-            {
-                execution = new CommandExecutionState();
-                _executions.Add(commandName, execution);
-            }
-            return execution;
         }
 
         #endregion
@@ -330,22 +339,41 @@ namespace ObFramework.Plugins.UI
             DestroyView();
         }
 
-        private sealed class CommandExecutionState
+        private sealed class CommandState
         {
-            public int RunningCount;
-            public readonly List<CancellationTokenSource> Cancellations = new List<CancellationTokenSource>();
+            public readonly Dictionary<string, int> Running = new Dictionary<string, int>(StringComparer.Ordinal);
+            public List<Cancellation>? Cancellations;
 
-            public bool Running => RunningCount > 0;
-
-            public void Clear()
+            public bool End(string name)
             {
-                foreach (var cancellation in Cancellations)
+                lock (this)
                 {
-                    try { cancellation.Dispose(); }
-                    catch (ObjectDisposedException) { }
+                    if (!Running.TryGetValue(name, out var count))
+                        return false;
+                    if (count == 1)
+                        return Running.Remove(name);
+                    Running[name] = count - 1;
+                    return false;
                 }
-                Cancellations.Clear();
-                RunningCount = 0;
+            }
+        }
+
+        // Cancel invokes user code outside the lock. A completion during that call
+        // transfers disposal to the closing thread, since Dispose cannot race Cancel.
+        private sealed class Cancellation
+        {
+            public readonly CancellationTokenSource Source;
+            public bool Requested;
+            public bool Cancelling;
+            public bool Released;
+
+            public Cancellation(CancellationTokenSource source) => Source = source;
+
+            public void Release()
+            {
+                Released = true;
+                if (!Cancelling)
+                    Source.Dispose();
             }
         }
     }
