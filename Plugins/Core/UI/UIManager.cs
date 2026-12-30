@@ -62,9 +62,9 @@ namespace ObFramework.Plugins.UI
                 {
                     try { key.Instance.View.CloseView(); }
                     catch (Exception error) { errors.Add(error); }
-                    try { _adapter.Close(key.Instance); }
+                    try { Hide(key.Instance); }
                     catch (Exception error) { errors.Add(error); }
-                    try { _adapter.Release(key.Instance); }
+                    try { Release(key.Instance); }
                     catch (Exception error) { errors.Add(error); }
                 }
                 while (_cache.Count > 0)
@@ -80,6 +80,18 @@ namespace ObFramework.Plugins.UI
         }
 
         public void Dispose() => _shutdown.Dispose();
+
+        private void Hide(UIViewInstance instance)
+        {
+            try { (instance.Window as IUIComponent)?.Components.Suspend(); }
+            finally { _adapter.Close(instance); }
+        }
+
+        private void Release(UIViewInstance instance)
+        {
+            try { (instance.Window as IUIComponent)?.Components.Dispose(); }
+            finally { _adapter.Release(instance); }
+        }
 
         #region Open
 
@@ -115,7 +127,7 @@ namespace ObFramework.Plugins.UI
                     catch
                     {
                         RemoveActive(activeKey);
-                        _adapter.Release(activeKey.Instance);
+                        Release(activeKey.Instance);
                         throw;
                     }
 
@@ -136,7 +148,7 @@ namespace ObFramework.Plugins.UI
                         ?? throw new InvalidOperationException($"Failed to create UI view: {viewType.FullName}");
                     if (instance.View.GetType() != viewType)
                     {
-                        _adapter.Release(instance);
+                        Release(instance);
                         throw new InvalidOperationException(
                             $"UI adapter created '{instance.View.GetType().FullName}' for requested View type " +
                             $"'{viewType.FullName}'; the adapter registry and the bound business View disagree.");
@@ -160,6 +172,8 @@ namespace ObFramework.Plugins.UI
                         return instance.View;
 
                     _adapter.Open(instance, data);
+                    if (IsActive(key))
+                        (instance.Window as IUIComponent)?.Components.Resume();
                     return instance.View;
                 }
                 catch
@@ -167,7 +181,7 @@ namespace ObFramework.Plugins.UI
                     if (added)
                         RemoveActive(key);
 
-                    _adapter.Release(instance);
+                    Release(instance);
                     throw;
                 }
             }
@@ -346,7 +360,7 @@ namespace ObFramework.Plugins.UI
             try
             {
                 key.Instance.View.CloseView();
-                _adapter.Close(key.Instance);
+                Hide(key.Instance);
                 AddCachedIndex(key);
                 _cache.Add(key.SerialId, key);
                 return true;
@@ -355,7 +369,7 @@ namespace ObFramework.Plugins.UI
             {
                 _cache.Remove(key.SerialId, false);
                 RemoveCachedIndex(key.SerialId, key.ViewType);
-                _adapter.Release(key.Instance);
+                Release(key.Instance);
                 throw;
             }
         }
@@ -407,7 +421,7 @@ namespace ObFramework.Plugins.UI
         private void OnCacheRemoved(int id, UIKey key)
         {
             RemoveCachedIndex(id, key.ViewType);
-            _adapter.Release(key.Instance);
+            Release(key.Instance);
         }
 
         #endregion

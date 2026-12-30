@@ -586,6 +586,11 @@ namespace ObFramework.Generator.Binding
         public string FieldName = string.Empty;
         public string MemberName = string.Empty;
         public ControlKind Control;
+        public string TargetName = string.Empty;
+        public bool HasExplicitTarget;
+        public ITypeSymbol? TargetType;
+        public bool TargetReadable;
+        public bool FieldIsNativeObject;
         public string PropertyName = string.Empty;
         public ITypeSymbol PropertyType = null!;
         public bool TwoWay;
@@ -602,6 +607,10 @@ namespace ObFramework.Generator.Binding
         public string? BindableSyncMethod;
         public string? BindableWriteFlagField;
         public string? BindableWrittenValueField;
+
+        public string TargetTypeExpression =>
+            (TargetType ?? throw new InvalidOperationException("Target type is not set."))
+            .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
     }
 
     internal sealed class CommandBindingPlan
@@ -704,57 +713,103 @@ namespace ObFramework.Generator.Binding
 
             var twoWayProperties = new HashSet<string>(StringComparer.Ordinal);
             var memberNames = new HashSet<string>(StringComparer.Ordinal);
+            var nativeObject = compilation.GetTypeByMetadataName(EngineBinding.NativeObject);
 
             foreach (var field in fields)
             {
-                var location = field.Locations.FirstOrDefault(item => item.IsInSource) ?? controllerLocation;
-                var dataAttribute = FindAttribute(field, surface.DataAttribute);
+                var fieldLocation = field.Locations.FirstOrDefault(item => item.IsInSource) ?? controllerLocation;
+                var dataAttributes = FindAttributes(field, surface.DataAttribute);
                 var commandAttribute = FindAttribute(field, surface.CommandAttribute);
-
-                if (dataAttribute != null && commandAttribute != null)
-                {
-                    Add(result, UIBindingDiagnostics.DuplicateTarget, location,
-                        $"Field '{controller.Name}.{field.Name}' cannot declare both [UIBindData] and [UIBindCommand].");
-                    continue;
-                }
 
                 if (field.IsStatic || field.IsConst)
                 {
-                    Add(result, UIBindingDiagnostics.InvalidDeclaration, location,
+                    Add(result, UIBindingDiagnostics.InvalidDeclaration, fieldLocation,
                         $"Binding field '{controller.Name}.{field.Name}' must be an instance field.");
                     continue;
                 }
 
                 if (field.Type is not INamedTypeSymbol)
                 {
-                    Add(result, UIBindingDiagnostics.UnsupportedControl, location,
+                    Add(result, UIBindingDiagnostics.UnsupportedControl, fieldLocation,
                         $"Binding field '{controller.Name}.{field.Name}' has unsupported control type '{field.Type}'.");
                     continue;
                 }
 
-                var control = ResolveControl(field.Type);
-                var memberName = UniqueMemberName(field.Name, memberNames);
+                var (control, controlType) = ResolveControl(field.Type);
 
-                if (dataAttribute != null)
+                if (commandAttribute != null && dataAttributes.Count == 1 && !HasTargetArgument(dataAttributes[0]))
                 {
-                    var binding = BuildDataBinding(compilation, controller, model, field, dataAttribute, control,
-                        memberName, result.Diagnostics, location, cancellationToken);
+                    var conflictLocation = AttributeLocation(dataAttributes[0], fieldLocation, cancellationToken);
+                    Add(result, UIBindingDiagnostics.DuplicateTarget, conflictLocation,
+                        $"Field '{controller.Name}.{field.Name}' cannot declare both [UIBindData] and [UIBindCommand].");
+                    continue;
+                }
+
+                CommandBindingPlan? commandBinding = null;
+                if (commandAttribute != null)
+                {
+                    var commandLocation = AttributeLocation(commandAttribute, fieldLocation, cancellationToken);
+                    var commandMemberName = UniqueMemberName(field.Name, memberNames);
+                    commandBinding = BuildCommandBinding(compilation, controller, model, field, commandAttribute, control,
+                        commandMemberName, result.Diagnostics, commandLocation, cancellationToken);
+                    if (commandBinding != null)
+                        plan.Commands.Add(commandBinding);
+                }
+
+                if (dataAttributes.Count == 0)
+                    continue;
+
+                var fieldTargets = new HashSet<string>(StringComparer.Ordinal);
+                var interactableTarget = commandBinding != null && commandBinding.HasCanExecute
+                    ? EngineBinding.InteractableTargetFor(control)
+                    : null;
+
+                foreach (var dataAttribute in dataAttributes)
+                {
+                    var attrLocation = AttributeLocation(dataAttribute, fieldLocation, cancellationToken);
+                    if (commandAttribute != null && !HasTargetArgument(dataAttribute))
+                    {
+                        Add(result, UIBindingDiagnostics.DuplicateTarget, attrLocation,
+                            $"Field '{controller.Name}.{field.Name}' cannot combine a default [UIBindData] binding with [UIBindCommand]; specify an explicit Target or use separate fields.");
+                        continue;
+                    }
+
+                    if (!TryReadTarget(dataAttribute, out var explicitTarget,
+                            result.Diagnostics, attrLocation, controller, field))
+                    {
+                        continue;
+                    }
+
+                    var targetKey = explicitTarget ?? EngineBinding.DefaultTargetFor(control);
+                    if (targetKey != null && !fieldTargets.Add(targetKey))
+                    {
+                        Add(result, UIBindingDiagnostics.DuplicateTarget, attrLocation,
+                            $"Field '{controller.Name}.{field.Name}' binds target '{targetKey}' more than once.");
+                        continue;
+                    }
+
+                    if (explicitTarget != null && interactableTarget != null && targetKey == interactableTarget)
+                    {
+                        Add(result, UIBindingDiagnostics.DuplicateTarget, attrLocation,
+                            $"Field '{controller.Name}.{field.Name}' cannot bind target '{targetKey}' together with [UIBindCommand({commandBinding!.CommandTypeName})] because the command already controls interactability.");
+                        continue;
+                    }
+
+                    var rawMemberName = explicitTarget != null ? field.Name + "_" + targetKey : field.Name;
+                    var memberName = UniqueMemberName(rawMemberName, memberNames);
+                    var binding = BuildDataBinding(compilation, controller, model, field, dataAttribute, control, controlType,
+                        explicitTarget, nativeObject,
+                        memberName, result.Diagnostics, attrLocation, cancellationToken);
                     if (binding == null)
                         continue;
                     if (binding.TwoWay && !twoWayProperties.Add(binding.PropertyName))
                     {
-                        Add(result, UIBindingDiagnostics.DuplicateTarget, location,
-                            $"TwoWay bindings for '{view.Name}.{binding.PropertyName}' are ambiguous; only one control may write that property.");
+                        var targetLabel = string.IsNullOrEmpty(binding.TargetName) ? "default" : binding.TargetName;
+                        Add(result, UIBindingDiagnostics.DuplicateTarget, attrLocation,
+                            $"TwoWay bindings for '{view.Name}.{binding.PropertyName}' are ambiguous (conflict at '{controller.Name}.{field.Name}' target '{targetLabel}'); only one control target may write that property.");
                         continue;
                     }
                     plan.Data.Add(binding);
-                }
-                else if (commandAttribute != null)
-                {
-                    var binding = BuildCommandBinding(compilation, controller, model, field, commandAttribute, control,
-                        memberName, result.Diagnostics, location, cancellationToken);
-                    if (binding != null)
-                        plan.Commands.Add(binding);
                 }
             }
 
@@ -763,9 +818,18 @@ namespace ObFramework.Generator.Binding
             return result;
         }
 
+        private sealed class TargetMemberInfo
+        {
+            public string Name = string.Empty;
+            public ITypeSymbol Type = null!;
+            public bool Readable;
+            public ISymbol Symbol = null!;
+        }
+
         private static DataBindingPlan? BuildDataBinding(Compilation compilation, INamedTypeSymbol controller,
-            ViewSourceModel model, IFieldSymbol field, AttributeData attribute, ControlKind control, string memberName,
-            List<Diagnostic> diagnostics, Location location, CancellationToken cancellationToken)
+            ViewSourceModel model, IFieldSymbol field, AttributeData attribute, ControlKind control,
+            INamedTypeSymbol? controlType, string? explicitTarget, INamedTypeSymbol? nativeObject,
+            string memberName, List<Diagnostic> diagnostics, Location location, CancellationToken cancellationToken)
         {
             var propertyName = ViewSourceModel.ArgumentName(attribute, 0, cancellationToken);
             if (string.IsNullOrEmpty(propertyName))
@@ -785,26 +849,51 @@ namespace ObFramework.Generator.Binding
                 return null;
             }
 
-            if (control == ControlKind.None)
+            var hasExplicitTarget = explicitTarget != null;
+            TargetMemberInfo? targetMember = null;
+            var defaultTarget = EngineBinding.DefaultTargetFor(control);
+            if (!hasExplicitTarget)
             {
-                Add(diagnostics, UIBindingDiagnostics.UnsupportedControl, location,
-                    $"Field '{controller.Name}.{field.Name}' has unsupported control type '{field.Type}'. Use a supported label, text input, check box or slider.");
-                return null;
-            }
+                if (control == ControlKind.None)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.UnsupportedControl, location,
+                        $"Field '{controller.Name}.{field.Name}' has unsupported control type '{field.Type}'. Use a supported label, text input, check box or slider.");
+                    return null;
+                }
 
-            if (control == ControlKind.Button)
-            {
-                Add(diagnostics, UIBindingDiagnostics.UnsupportedControl, location,
-                    $"Field '{controller.Name}.{field.Name}' is a Button; buttons raise commands, use [UIBindCommand] instead of [UIBindData].");
-                return null;
-            }
+                if (control == ControlKind.Button)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.UnsupportedControl, location,
+                        $"Field '{controller.Name}.{field.Name}' is a Button; buttons raise commands, use [UIBindCommand] instead of [UIBindData].");
+                    return null;
+                }
 
-            var isDisplayOnlyText = control == ControlKind.Text;
-            if (isDisplayOnlyText && mode == TwoWayMode)
+                if (control == ControlKind.Text && mode == TwoWayMode)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.UnsupportedMode, location,
+                        $"Field '{controller.Name}.{field.Name}' binds display-only '{Describe(control)}' control as TwoWay; use UIBindMode.OneWay.");
+                    return null;
+                }
+            }
+            else
             {
-                Add(diagnostics, UIBindingDiagnostics.UnsupportedMode, location,
-                    $"Field '{controller.Name}.{field.Name}' binds display-only '{Describe(control)}' control as TwoWay; use UIBindMode.OneWay.");
-                return null;
+                if (!TryResolveTargetMember(compilation, controller, field, explicitTarget!, out targetMember, out var targetError))
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location, targetError!);
+                    return null;
+                }
+
+                var supportsTwoWay = (control == ControlKind.InputField || control == ControlKind.Toggle || control == ControlKind.Slider)
+                    && defaultTarget != null
+                    && string.Equals(targetMember!.Name, defaultTarget, StringComparison.Ordinal)
+                    && IsDefaultControlMember(targetMember.Symbol, controlType)
+                    && IsEventPayloadCompatible(compilation, SourceFor(control), targetMember.Type);
+                if (mode == TwoWayMode && !supportsTwoWay)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.UnsupportedMode, location,
+                        $"Field '{controller.Name}.{field.Name}' binds target '{field.Type.Name}.{targetMember!.Name}' as TwoWay, but that target has no supported change event; use UIBindMode.OneWay.");
+                    return null;
+                }
             }
 
             var property = model.FindProperty(propertyName!, compilation, controller, diagnostics, location, out var reported);
@@ -829,7 +918,7 @@ namespace ObFramework.Generator.Binding
             }
 
             ValueConversion? writeConversion = null;
-            var source = SourceFor(control);
+            var source = hasExplicitTarget && !twoWay ? ValueSourceKind.None : SourceFor(control);
             if (twoWay)
             {
                 writeConversion = ValueConversion.Create(source, property.Type);
@@ -841,23 +930,48 @@ namespace ObFramework.Generator.Binding
                 }
             }
 
-            if (control == ControlKind.Toggle && property.Type.SpecialType != SpecialType.System_Boolean)
-            {
-                Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                    $"Toggle binding target '{model.View.Name}.{propertyName}' must be bool, but is '{property.Type}'.");
-                return null;
-            }
-
-            if (control == ControlKind.Slider && property.Type.SpecialType != SpecialType.System_Single &&
-                property.Type.SpecialType != SpecialType.System_Int32 && property.Type.SpecialType != SpecialType.System_Double &&
-                property.Type.SpecialType != SpecialType.System_Int64)
-            {
-                Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                    $"Slider binding target '{model.View.Name}.{propertyName}' must be float or int, but is '{property.Type}'.");
-                return null;
-            }
-
             var format = ReadFormat(attribute);
+            if (!hasExplicitTarget)
+            {
+                if (control == ControlKind.Toggle && property.Type.SpecialType != SpecialType.System_Boolean)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                        $"Toggle binding target '{model.View.Name}.{propertyName}' must be bool, but is '{property.Type}'.");
+                    return null;
+                }
+
+                if (control == ControlKind.Slider && property.Type.SpecialType != SpecialType.System_Single &&
+                    property.Type.SpecialType != SpecialType.System_Int32 && property.Type.SpecialType != SpecialType.System_Double &&
+                    property.Type.SpecialType != SpecialType.System_Int64)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                        $"Slider binding target '{model.View.Name}.{propertyName}' must be float or int, but is '{property.Type}'.");
+                    return null;
+                }
+            }
+            else
+            {
+                var targetType = targetMember!.Type;
+                var effectiveSourceType = format != null
+                    ? compilation.GetSpecialType(SpecialType.System_String)
+                    : property.Type;
+                if (effectiveSourceType.TypeKind == TypeKind.Error || targetType.TypeKind == TypeKind.Error)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                        $"Binding target '{field.Type.Name}.{targetMember.Name}' of type '{targetType}' on '{controller.Name}.{field.Name}' cannot accept '{effectiveSourceType}' from '{model.View.Name}.{propertyName}'.");
+                    return null;
+                }
+
+                var conversion = compilation.ClassifyConversion(effectiveSourceType, targetType);
+                if (!conversion.Exists || !conversion.IsImplicit)
+                {
+                    var sourceDesc = format != null ? "formatted string" : $"type '{property.Type}'";
+                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                        $"Binding target '{field.Type.Name}.{targetMember.Name}' of type '{targetType}' on '{controller.Name}.{field.Name}' cannot accept {sourceDesc} from '{model.View.Name}.{propertyName}'.");
+                    return null;
+                }
+            }
+
             var isBindable = property.IsBindable;
             return new DataBindingPlan
             {
@@ -865,6 +979,11 @@ namespace ObFramework.Generator.Binding
                 FieldName = EscapeIdentifier(field.Name),
                 MemberName = memberName,
                 Control = control,
+                TargetName = hasExplicitTarget ? targetMember!.Name : (defaultTarget ?? string.Empty),
+                HasExplicitTarget = hasExplicitTarget,
+                TargetType = hasExplicitTarget ? targetMember!.Type : null,
+                TargetReadable = hasExplicitTarget && targetMember!.Readable,
+                FieldIsNativeObject = nativeObject != null && ViewSourceModel.DerivesFrom(field.Type, nativeObject),
                 PropertyName = propertyName!,
                 PropertyType = property.Type,
                 TwoWay = twoWay,
@@ -1074,6 +1193,204 @@ namespace ObFramework.Generator.Binding
             ViewSourceModel.HasAttribute(field, surface.DataAttribute) ||
             ViewSourceModel.HasAttribute(field, surface.CommandAttribute);
 
+        private static List<AttributeData> FindAttributes(ISymbol member, INamedTypeSymbol? attribute)
+        {
+            var result = new List<AttributeData>();
+            if (attribute == null)
+                return result;
+            foreach (var item in member.GetAttributes())
+            {
+                if (ViewSourceModel.Same(item.AttributeClass, attribute))
+                    result.Add(item);
+            }
+            return result;
+        }
+
+        private static Location AttributeLocation(AttributeData attribute, Location fallback, CancellationToken cancellationToken) =>
+            attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken).GetLocation() ?? fallback;
+
+        private static bool HasTargetArgument(AttributeData attribute)
+        {
+            foreach (var named in attribute.NamedArguments)
+            {
+                if (named.Key == "Target" &&
+                    (named.Value.Kind == TypedConstantKind.Error || named.Value.Value != null))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool TryReadTarget(AttributeData attribute, out string? target,
+            List<Diagnostic> diagnostics, Location location, INamedTypeSymbol controller, IFieldSymbol field)
+        {
+            target = null;
+            foreach (var named in attribute.NamedArguments)
+            {
+                if (named.Key != "Target")
+                    continue;
+                if (named.Value.Kind == TypedConstantKind.Error)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidArgument, location,
+                        $"[UIBindData] on '{controller.Name}.{field.Name}' has an invalid Target constant expression.");
+                    return false;
+                }
+                if (named.Value.Value == null)
+                    return true;
+                if (named.Value.Value is not string raw || string.IsNullOrWhiteSpace(raw) ||
+                    raw != raw.Trim() || !SyntaxFacts.IsValidIdentifier(raw))
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidArgument, location,
+                        $"[UIBindData] on '{controller.Name}.{field.Name}' requires Target to be a valid property or field identifier.");
+                    return false;
+                }
+                target = raw;
+            }
+            return true;
+        }
+
+        private static bool TryResolveTargetMember(Compilation compilation, INamedTypeSymbol controller,
+            IFieldSymbol field, string targetName, out TargetMemberInfo? info, out string? error)
+        {
+            info = null;
+            error = null;
+            var named = (INamedTypeSymbol)field.Type;
+            var found = FindAccessibleTargetSymbol(compilation, controller, named, targetName, out var ambiguous);
+            if (ambiguous)
+            {
+                error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' is ambiguous across inherited interfaces.";
+                return false;
+            }
+            if (found == null)
+            {
+                error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' was not found or is not accessible.";
+                return false;
+            }
+
+            if (found is IPropertySymbol property)
+            {
+                if (property.IsIndexer)
+                {
+                    error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' must be a non-indexer property or field.";
+                    return false;
+                }
+                if (property.IsStatic)
+                {
+                    error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' must be an instance member.";
+                    return false;
+                }
+                var setter = EffectiveAccessor(property, getter: false);
+                if (setter == null || setter.IsInitOnly || !compilation.IsSymbolAccessibleWithin(setter, controller, throughType: named))
+                {
+                    error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' is not writable (no accessible setter).";
+                    return false;
+                }
+                if (named.IsValueType && field.IsReadOnly)
+                {
+                    error = $"Binding target '{named.Name}.{targetName}' on readonly value-type field '{controller.Name}.{field.Name}' is not writable.";
+                    return false;
+                }
+                var getter = EffectiveAccessor(property, getter: true);
+                var readable = getter != null &&
+                    compilation.IsSymbolAccessibleWithin(getter, controller, throughType: named) &&
+                    SupportsEqualityComparer(property.Type);
+                info = new TargetMemberInfo
+                {
+                    Name = property.Name,
+                    Type = property.Type,
+                    Readable = readable,
+                    Symbol = property,
+                };
+                return true;
+            }
+
+            if (found is IFieldSymbol targetField)
+            {
+                if (targetField.IsStatic || targetField.IsConst)
+                {
+                    error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' must be an instance member.";
+                    return false;
+                }
+                if (targetField.IsReadOnly || (named.IsValueType && field.IsReadOnly))
+                {
+                    error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' is read-only.";
+                    return false;
+                }
+                info = new TargetMemberInfo
+                {
+                    Name = targetField.Name,
+                    Type = targetField.Type,
+                    Readable = SupportsEqualityComparer(targetField.Type),
+                    Symbol = targetField,
+                };
+                return true;
+            }
+
+            error = $"Binding target '{named.Name}.{targetName}' on '{controller.Name}.{field.Name}' must be a writable instance property or field.";
+            return false;
+        }
+
+        private static ISymbol? FindAccessibleTargetSymbol(Compilation compilation, INamedTypeSymbol controller,
+            INamedTypeSymbol fieldType, string name, out bool ambiguous)
+        {
+            ambiguous = false;
+            for (var current = fieldType; current != null; current = current.BaseType)
+            {
+                foreach (var member in current.GetMembers(name))
+                {
+                    if (member is IMethodSymbol { MethodKind: not MethodKind.Ordinary })
+                        continue;
+                    if (compilation.IsSymbolAccessibleWithin(member, controller, throughType: fieldType))
+                        return member;
+                }
+            }
+
+            if (fieldType.TypeKind != TypeKind.Interface)
+                return null;
+
+            var matches = new List<(INamedTypeSymbol Interface, ISymbol Member)>();
+            foreach (var iface in fieldType.AllInterfaces)
+            {
+                foreach (var member in iface.GetMembers(name))
+                {
+                    if (member is IMethodSymbol { MethodKind: not MethodKind.Ordinary })
+                        continue;
+                    if (compilation.IsSymbolAccessibleWithin(member, controller, throughType: fieldType))
+                    {
+                        matches.Add((iface, member));
+                        break;
+                    }
+                }
+            }
+
+            if (matches.Count == 0)
+                return null;
+
+            // Drop base interface matches that are hidden by a more-derived interface in matches.
+            var unhidden = matches.Where(candidate =>
+                !matches.Any(other =>
+                    !ViewSourceModel.Same(other.Interface, candidate.Interface) &&
+                    other.Interface.AllInterfaces.Any(baseIface => ViewSourceModel.Same(baseIface, candidate.Interface)))).ToList();
+            if (unhidden.Count > 1)
+            {
+                ambiguous = true;
+                return null;
+            }
+            return unhidden[0].Member;
+        }
+
+        private static IMethodSymbol? EffectiveAccessor(IPropertySymbol property, bool getter)
+        {
+            for (var current = property; current != null; current = current.OverriddenProperty)
+            {
+                var accessor = getter ? current.GetMethod : current.SetMethod;
+                if (accessor != null)
+                    return accessor;
+            }
+            return null;
+        }
+
         private static AttributeData? FindAttribute(ISymbol member, INamedTypeSymbol? attribute)
         {
             if (attribute == null)
@@ -1114,15 +1431,52 @@ namespace ObFramework.Generator.Binding
             return null;
         }
 
-        private static ControlKind ResolveControl(ITypeSymbol type)
+        private static bool SupportsEqualityComparer(ITypeSymbol type) =>
+            !type.IsRefLikeType && type.TypeKind != TypeKind.Pointer && type.TypeKind != TypeKind.FunctionPointer;
+
+        private static bool IsDefaultControlMember(ISymbol member, INamedTypeSymbol? controlType)
+        {
+            if (controlType == null)
+                return false;
+            if (member is IPropertySymbol property)
+            {
+                // Walk overrides so an overridden base property still maps to the native event,
+                // while a hiding `new` property declared on a subclass is rejected.
+                for (var current = property; current != null; current = current.OverriddenProperty)
+                {
+                    if (ViewSourceModel.DerivesFrom(controlType, current.ContainingType))
+                        return true;
+                }
+                return false;
+            }
+            return ViewSourceModel.DerivesFrom(controlType, member.ContainingType);
+        }
+
+        private static bool IsEventPayloadCompatible(Compilation compilation, ValueSourceKind source, ITypeSymbol targetType)
+        {
+            var special = source switch
+            {
+                ValueSourceKind.String => SpecialType.System_String,
+                ValueSourceKind.Bool => SpecialType.System_Boolean,
+                ValueSourceKind.Float => SpecialType.System_Single,
+                _ => SpecialType.None,
+            };
+            if (special == SpecialType.None || targetType.TypeKind == TypeKind.Error)
+                return false;
+            var payload = compilation.GetSpecialType(special);
+            var conversion = compilation.ClassifyConversion(payload, targetType);
+            return conversion.Exists && conversion.IsImplicit;
+        }
+
+        private static (ControlKind Kind, INamedTypeSymbol? ControlType) ResolveControl(ITypeSymbol type)
         {
             for (var current = type as INamedTypeSymbol; current != null; current = current.BaseType)
             {
                 var kind = EngineBinding.ControlKindFor(FullName(current));
                 if (kind != ControlKind.None)
-                    return kind;
+                    return (kind, current);
             }
-            return ControlKind.None;
+            return (ControlKind.None, null);
         }
 
         private static string FullName(INamedTypeSymbol type)

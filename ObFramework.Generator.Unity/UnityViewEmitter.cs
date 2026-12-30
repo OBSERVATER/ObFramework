@@ -31,6 +31,10 @@ namespace ObFramework.Generator.Binding
             }
         }
 
+        internal static bool IsChildComponent(INamedTypeSymbol controller) =>
+            controller.AllInterfaces.Any(i => i.ToDisplayString() == "ObFramework.Plugins.UI.IUIComponent") &&
+            !controller.AllInterfaces.Any(i => i.ToDisplayString() == "ObFramework.Plugins.UI.IUIWindow");
+
         private static string BuildSource(INamedTypeSymbol controller, INamedTypeSymbol view,
             List<string> arguments, bool uiBindings)
         {
@@ -41,10 +45,23 @@ namespace ObFramework.Generator.Binding
 
             string generated = $"global::{BindingNamespace}.IGeneratedViewBinding<{Qualified(view)}>";
             string callbacks = "global::ObFramework.Adapter.Unity.ViewBinding.GeneratedViewBinding";
-            source.Append("partial class @").Append(controller.Name).Append(" : ").Append(generated).AppendLine(" {");
+            bool child = IsChildComponent(controller);
+            source.Append("partial class @").Append(controller.Name).Append(" : ").Append(generated);
+            if (child)
+                source.Append(", global::ObFramework.Adapter.Unity.ViewBinding.IParentBoundComponent");
+            if (child && uiBindings)
+                source.Append(", global::ObFramework.Plugins.UI.Controls.IGeneratedUIBinding");
+            source.AppendLine(" {");
             source.Append("    global::System.Type ").Append(generated).Append(".ControllerType => typeof(")
                 .Append(Qualified(controller)).AppendLine(");");
-            if (uiBindings)
+            if (child)
+            {
+                // The parent owns attachment. Creating a child View must not subscribe or open it.
+                source.Append("    ").Append(Qualified(view)).Append(' ').Append(generated).Append(".CreateView(global::").Append(CoreNamespace)
+                    .Append("IArchitecture architecture) => new ").Append(Qualified(view)).Append('(')
+                    .Append(string.Join(", ", arguments)).AppendLine(");");
+            }
+            else if (uiBindings)
             {
                 source.Append("    ").Append(Qualified(view)).Append(' ').Append(generated).Append(".CreateView(global::").Append(CoreNamespace)
                     .AppendLine("IArchitecture architecture)");

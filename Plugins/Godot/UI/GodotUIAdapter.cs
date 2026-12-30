@@ -61,9 +61,23 @@ namespace ObFramework.Plugins.Godot.UI
                 childView.InitView(null);
         }
 
-        void IViewPresentation.Refresh(Node node) => (node as IGeneratedUIBinding)?.RefreshBindings();
-        void IViewPresentation.Suspend(Node node) => (node as IGeneratedUIBinding)?.SuspendBindings();
-        void IViewPresentation.Detach(Node node) => (node as IGeneratedUIBinding)?.Detach();
+        void IViewPresentation.Refresh(Node node)
+        {
+            (node as IGeneratedUIBinding)?.RefreshBindings();
+            if (node is IUIComponent host && node is not IUIWindow) host.Components.Resume();
+        }
+
+        void IViewPresentation.Suspend(Node node)
+        {
+            try { if (node is IUIComponent host && node is not IUIWindow) host.Components.Suspend(); }
+            finally { (node as IGeneratedUIBinding)?.SuspendBindings(); }
+        }
+
+        void IViewPresentation.Detach(Node node)
+        {
+            try { if (node is IUIComponent host && node is not IUIWindow) host.Components.Dispose(); }
+            finally { (node as IGeneratedUIBinding)?.Detach(); }
+        }
 
         public void Register<TView, TWindow>(string resourceKey)
             where TView : AUIView where TWindow : AUIWindow

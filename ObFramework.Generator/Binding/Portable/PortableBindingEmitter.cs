@@ -76,6 +76,8 @@ namespace ObFramework.Generator.Binding
                 .Append(field).Append(", ").Append(handler).AppendLine("));");
         }
 
+        private const string InvalidNativeTarget = "!" + Runtime + ".IsValid(__obfNative)";
+
         private static void EmitControlGuard(StringBuilder sb, string field)
         {
             sb.Append(Indent3).Append("if (!__uiBound || __view == null || !").Append(Runtime).Append(".IsValid(").Append(field).AppendLine("))");

@@ -92,7 +92,7 @@ namespace ObFramework.Adapter.Unity.ViewBinding
                         if (IsStopping) return;
                         if (!IsReady)
                         {
-                            if (component && component is IGeneratedViewBinding<IController> source &&
+                            if (component && component is not IParentBoundComponent && component is IGeneratedViewBinding<IController> source &&
                                 source.ControllerType == component.GetType())
                                 Debug.LogError($"View binding skipped for {Describe(component)}: the scene loaded before application initialization.", component);
                             continue;
@@ -107,7 +107,7 @@ namespace ObFramework.Adapter.Unity.ViewBinding
 
         private void Bind(MonoBehaviour controller, List<ViewBinding>? created = null)
         {
-            if (!controller || controller is not IGeneratedViewBinding<IController> source ||
+            if (!controller || controller is IParentBoundComponent || controller is not IGeneratedViewBinding<IController> source ||
                 source.ControllerType != controller.GetType() || Find(controller) != null)
                 return;
 

@@ -45,8 +45,10 @@ internal static class UnityBindingTestHarness
         {
             public class Object
             {
-                public static bool operator ==(Object left, Object right) => ReferenceEquals(left, right);
-                public static bool operator !=(Object left, Object right) => !ReferenceEquals(left, right);
+                public bool Destroyed;
+                public static bool operator ==(Object left, Object right) =>
+                    ReferenceEquals(left, right) || (left is null && right.Destroyed) || (right is null && left.Destroyed);
+                public static bool operator !=(Object left, Object right) => !(left == right);
                 public override bool Equals(object obj) => ReferenceEquals(this, obj);
                 public override int GetHashCode() => 0;
             }
@@ -196,19 +198,23 @@ internal static class UnityBindingTestHarness
                 void RefreshBindings();
             }
 
+            /// <summary>The parent supplies the View. Scene and prefab scans must skip this controller.</summary>
+            public interface IParentBoundComponent { }
+
             public enum UIBindMode
             {
                 OneWay = 0,
                 TwoWay = 1,
             }
 
-            [AttributeUsage(AttributeTargets.Field)]
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
             public sealed class UIBindDataAttribute : Attribute
             {
                 public UIBindDataAttribute(string viewProperty) { ViewProperty = viewProperty; }
                 public string ViewProperty { get; }
                 public UIBindMode Mode { get; set; }
                 public string Format { get; set; }
+                public string Target { get; set; }
             }
 
             [AttributeUsage(AttributeTargets.Field)]

@@ -283,12 +283,30 @@ namespace ObFramework.Generator.Binding
             sb.AppendLine();
         }
 
+        private static void EmitControlGuard(StringBuilder sb, DataBindingPlan binding)
+        {
+            var field = "this." + binding.FieldName;
+            if (!binding.HasExplicitTarget || binding.FieldIsNativeObject)
+            {
+                EmitControlGuard(sb, field);
+                return;
+            }
+
+            sb.Append(Indent3).Append("if (!__uiBound || __view == null");
+            if (binding.Field.Type.IsReferenceType)
+                sb.Append(" || global::System.Object.ReferenceEquals(").Append(field).Append(", null)");
+            if (binding.Field.Type.TypeKind == TypeKind.Interface)
+                sb.Append(" || (").Append(field).Append(" is global::").Append(NativeObject)
+                    .Append(" __obfNative && ").Append(InvalidNativeTarget).Append(")");
+            sb.AppendLine(")");
+        }
+
         private static void EmitDataBinding(StringBuilder sb, DataBindingPlan binding)
         {
             var field = binding.FieldName;
             sb.Append(Indent2).Append("private void ").Append(binding.RefreshMethod).AppendLine("()");
             sb.Append(Indent2).AppendLine("{");
-            EmitControlGuard(sb, field);
+            EmitControlGuard(sb, binding);
             sb.Append(Indent4).AppendLine("return;");
 
             var access = binding.IsBindable
@@ -301,14 +319,20 @@ namespace ObFramework.Generator.Binding
                 sb.Append(Indent3).Append(binding.BindableSyncMethod).AppendLine("(__source);");
             }
 
-            var formatted = binding.FormatLiteral != null
-                ? "global::System.String.Format(" + binding.FormatLiteral + ", " + access + ")"
-                : "global::System.Convert.ToString(" + access + ")";
-            var display = binding.IsBindable
-                ? "__source == null ? string.Empty : (" + formatted + " ?? string.Empty)"
-                : formatted;
-
-            EmitSetValue(sb, binding, field, access, display);
+            if (binding.HasExplicitTarget)
+            {
+                EmitExplicitSetValue(sb, binding, field);
+            }
+            else
+            {
+                var formatted = binding.FormatLiteral != null
+                    ? "global::System.String.Format(" + binding.FormatLiteral + ", " + access + ")"
+                    : "global::System.Convert.ToString(" + access + ")";
+                var display = binding.IsBindable
+                    ? "__source == null ? string.Empty : (" + formatted + " ?? string.Empty)"
+                    : formatted;
+                EmitSetValue(sb, binding, field, access, display);
+            }
 
             sb.Append(Indent2).AppendLine("}");
             sb.AppendLine();
@@ -318,6 +342,30 @@ namespace ObFramework.Generator.Binding
 
             if (binding.HandlerMethod != null && binding.WriteConversion != null)
                 EmitDataHandler(sb, binding, field);
+        }
+
+        private static void EmitExplicitSetValue(StringBuilder sb, DataBindingPlan binding, string field)
+        {
+            var targetType = binding.TargetTypeExpression;
+            var member = "this." + field + "." + UIBindingPlanner.EscapeIdentifier(binding.TargetName);
+            var value = binding.IsBindable ? "__source.Value" : "__view." + UIBindingPlanner.EscapeIdentifier(binding.PropertyName);
+            if (binding.FormatLiteral != null)
+                value = "global::System.String.Format(" + binding.FormatLiteral + ", " + value + ")";
+            if (binding.IsBindable)
+            {
+                var empty = binding.TargetType!.SpecialType == SpecialType.System_String ? "string.Empty" : "default(" + targetType + ")";
+                value = "__source == null ? " + empty + " : " + value;
+            }
+
+            sb.Append(Indent3).Append(targetType).Append(" __value = ").Append(value).AppendLine(";");
+            if (binding.TargetReadable)
+            {
+                sb.Append(Indent3).Append("if (global::System.Collections.Generic.EqualityComparer<")
+                    .Append(targetType).Append(">.Default.Equals(").Append(member).AppendLine(", __value)) return;");
+            }
+            sb.Append(Indent3).AppendLine("__uiUpdating++;");
+            sb.Append(Indent3).Append("try { ").Append(member).AppendLine(" = __value; }");
+            sb.Append(Indent3).AppendLine("finally { __uiUpdating--; }");
         }
 
         private static void EmitBindableHelpers(StringBuilder sb, DataBindingPlan binding)

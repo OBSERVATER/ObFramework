@@ -19,6 +19,19 @@ namespace ObFramework.Plugins.UI
         private bool _initialized;
         private bool _destroyed;
 
+        internal bool IsDestroyed => _destroyed;
+        private bool _hasComponentOwner;
+
+        internal void ClaimComponentOwnership(IArchitecture architecture)
+        {
+            if (_destroyed) throw new ObjectDisposedException(GetType().FullName);
+            if (_initialized || _hasComponentOwner)
+                throw new InvalidOperationException("An initialized or owned View must be borrowed.");
+            ((ICanSetArchitecture)this).SetArchitecture(architecture);
+            // Reserve before invoking user Attach or OnInit callbacks, which can re-enter AddOwned.
+            _hasComponentOwner = true;
+        }
+
         /// <summary>True after the managed <see cref="OnInit"/> ran once.</summary>
         public bool IsInitialized => _initialized;
 

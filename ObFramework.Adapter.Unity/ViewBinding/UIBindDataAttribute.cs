@@ -7,7 +7,7 @@ namespace ObFramework.Adapter.Unity.ViewBinding
     /// is the generated or View-authored property name, typically written as
     /// <c>[UIBindData(nameof(MyView.Title))]</c>.
     /// </summary>
-    [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
+    [AttributeUsage(AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
     public sealed class UIBindDataAttribute : Attribute
     {
         public UIBindDataAttribute(string viewProperty)
@@ -26,5 +26,12 @@ namespace ObFramework.Adapter.Unity.ViewBinding
         /// when the bound property is displayed as text, for example <c>"{0:F1}"</c>.
         /// </summary>
         public string? Format { get; set; }
+
+        /// <summary>
+        /// Optional target property or field name on the native control (for example <c>"text"</c>,
+        /// <c>"color"</c>, or <c>"interactable"</c>). When omitted, the generator uses the default
+        /// mapping for known controls.
+        /// </summary>
+        public string? Target { get; set; }
     }
 }

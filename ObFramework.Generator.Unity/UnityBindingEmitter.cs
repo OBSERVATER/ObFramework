@@ -23,6 +23,30 @@ namespace ObFramework.Generator.Binding
 
         private static void EmitLifecycleHooks(StringBuilder sb, UIBindingPlan plan)
         {
+            if (ViewBindingPipeline.IsChildComponent(plan.Controller))
+            {
+                const string component = "global::ObFramework.Plugins.UI.Controls.IGeneratedUIBinding";
+                sb.Append(Indent2).AppendLine("private bool __parentActive;");
+                sb.Append(Indent2).Append("void ").Append(component).AppendLine(".Attach(global::ObFramework.Plugins.UI.AUIView view)");
+                sb.Append(Indent2).AppendLine("{");
+                sb.Append(Indent3).AppendLine("__SuspendComponent();");
+                sb.Append(Indent3).Append("__view = (").Append(plan.ViewTypeExpression).AppendLine(")view;");
+                sb.Append(Indent2).AppendLine("}");
+                sb.Append(Indent2).Append("void ").Append(component).AppendLine(".RefreshBindings()");
+                sb.Append(Indent2).AppendLine("{");
+                sb.Append(Indent3).AppendLine("__parentActive = true;");
+                sb.Append(Indent3).AppendLine("if (isActiveAndEnabled) __RefreshBindings();");
+                sb.Append(Indent2).AppendLine("}");
+                sb.Append(Indent2).Append("void ").Append(component).AppendLine(".SuspendBindings() => __SuspendComponent();");
+                sb.Append(Indent2).Append("void ").Append(component).AppendLine(".Detach() => __DetachComponent();");
+                sb.Append(Indent2).AppendLine("private void __SuspendComponent() { __parentActive = false; __ReleaseBindings(); }");
+                sb.Append(Indent2).AppendLine("private void __DetachComponent() { try { __SuspendComponent(); } finally { __view = null; } }");
+                sb.Append(Indent2).AppendLine("private void OnEnable() { if (__parentActive) __RefreshBindings(); }");
+                sb.Append(Indent2).AppendLine("private void OnDisable() => __ReleaseBindings();");
+                sb.Append(Indent2).AppendLine("private void OnDestroy() => __DetachComponent();");
+                return;
+            }
+
             sb.Append(Indent2).Append("partial void __UIBindingCreated(").Append(plan.ViewTypeExpression)
                 .AppendLine(" view)");
             sb.Append(Indent2).AppendLine("{");
@@ -129,6 +153,8 @@ namespace ObFramework.Generator.Binding
             }
         }
 
+
+        private const string InvalidNativeTarget = "__obfNative == null";
 
         private static void EmitControlGuard(StringBuilder sb, string field)
         {

@@ -1,4 +1,3 @@
-using ObFramework.Core;
 using ObFramework.Plugins.UI;
 using UnrealSharp.UMG;
 
@@ -11,11 +10,8 @@ namespace ObFramework.Plugins.UnrealSharp.UI;
 /// <see cref="AUIView"/>; UIManager drives that lifecycle and the adapter must not forward
 /// <c>Init/Open/Close</c> calls to the widget.
 /// </summary>
-public abstract partial class AUIWindow : UUserWidget, IUIWindow
+public abstract partial class AUIWindow : AUIComponent, IUIWindow
 {
-    /// <summary>Architecture of the running application. Used by the adapter to construct the paired business View.</summary>
-    public abstract IArchitecture GetArchitecture();
-
     /// <summary>UIRoot canvas used to parent this widget.</summary>
     public abstract EUILevel Level { get; }
 }

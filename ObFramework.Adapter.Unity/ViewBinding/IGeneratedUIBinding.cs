@@ -10,4 +10,7 @@ namespace ObFramework.Adapter.Unity.ViewBinding
     {
         void RefreshBindings();
     }
+
+    /// <summary>The parent supplies the View. Scene and prefab scans must skip this controller.</summary>
+    public interface IParentBoundComponent { }
 }

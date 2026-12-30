@@ -1,4 +1,3 @@
-using ObFramework.Adapter.Unity.Core;
 using ObFramework.Plugins.UI;
 
 namespace ObFramework.Plugins.Unity.UI
@@ -11,7 +10,7 @@ namespace ObFramework.Plugins.Unity.UI
     /// <c>[BindView]</c> partial owns the View instance. This type must not forward business
     /// lifecycle calls again.
     /// </summary>
-    public abstract class AUIWindow : AViewController, IUIWindow
+    public abstract class AUIWindow : AUIComponent, IUIWindow
     {
         /// <summary>UI hierarchy level used by <see cref="UnityUIAdapter"/> to pick the parent root.</summary>
         public abstract EUILevel Level { get; }

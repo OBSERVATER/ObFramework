@@ -30,5 +30,35 @@ namespace ObFramework.Generator.Binding
                     return ControlKind.None;
             }
         }
+
+        internal static string? DefaultTargetFor(ControlKind control)
+        {
+            switch (control)
+            {
+                case ControlKind.Text:
+                case ControlKind.InputField:
+                    return "text";
+                case ControlKind.Toggle:
+                    return "isOn";
+                case ControlKind.Slider:
+                    return "value";
+                default:
+                    return null;
+            }
+        }
+
+        internal static string? InteractableTargetFor(ControlKind control)
+        {
+            switch (control)
+            {
+                case ControlKind.Button:
+                case ControlKind.InputField:
+                case ControlKind.Toggle:
+                case ControlKind.Slider:
+                    return "interactable";
+                default:
+                    return null;
+            }
+        }
     }
 }
