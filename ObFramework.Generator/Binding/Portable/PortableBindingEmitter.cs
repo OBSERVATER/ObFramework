@@ -17,6 +17,9 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent2).Append("void ").Append(binding)
                 .AppendLine(".Attach(global::ObFramework.Plugins.UI.AUIView view)");
             sb.Append(Indent2).AppendLine("{");
+            sb.Append(Indent3).AppendLine("if (global::System.Object.ReferenceEquals(__view, view))");
+            sb.Append(Indent4).AppendLine("return;");
+            sb.Append(Indent3).AppendLine("__ReleaseBindings();");
             sb.Append(Indent3).Append("__view = (").Append(plan.ViewTypeExpression).AppendLine(")view;");
             sb.Append(Indent2).AppendLine("}");
             sb.Append(Indent2).Append("void ").Append(binding).AppendLine(".SuspendBindings() => __ReleaseBindings();");
@@ -28,23 +31,24 @@ namespace ObFramework.Generator.Binding
             sb.AppendLine();
         }
 
-        static partial void EmitSubscriptionFields(StringBuilder sb)
+        private static void EmitSubscriptionFields(StringBuilder sb, UIBindingPlan plan)
         {
             sb.Append(Indent2).AppendLine("private readonly global::System.Collections.Generic.List<global::System.Action> __uiUnsubscribe = new();");
-            sb.Append(Indent2).AppendLine("private int __uiCycle;");
-        }
-
-        static partial void EmitEndCycle(StringBuilder sb)
-        {
-            sb.Append(Indent3).AppendLine("global::System.Threading.Interlocked.Increment(ref __uiCycle);");
         }
 
         private static void EmitSubscribe(StringBuilder sb, UIBindingPlan plan)
         {
             sb.Append(Indent4).AppendLine("try");
             sb.Append(Indent4).AppendLine("{");
+            if (plan.Data.Any(item => item.IsBindable && item.TwoWay))
+                sb.Append(Indent4).AppendLine("    var inputCycle = __uiCycle;");
             foreach (var binding in plan.Data.Where(item => item.TwoWay))
-                EmitSubscription(sb, binding.FieldName, binding.HandlerMethod!, "BindChange");
+            {
+                var handler = binding.IsBindable
+                    ? "value => { if (inputCycle == __uiCycle) " + binding.HandlerMethod + "(value); }"
+                    : binding.HandlerMethod!;
+                EmitSubscription(sb, binding.FieldName, handler, "BindChange");
+            }
             foreach (var binding in plan.Commands)
                 EmitSubscription(sb, binding.FieldName, binding.HandlerMethod, "BindCommand");
             sb.Append(Indent4).AppendLine("}");
@@ -72,17 +76,6 @@ namespace ObFramework.Generator.Binding
                 .Append(field).Append(", ").Append(handler).AppendLine("));");
         }
 
-        private static void EmitMainThreadGuard(StringBuilder sb, string repostCall)
-        {
-            sb.Append(Indent3).AppendLine("if (!global::ObFramework.Plugins.UI.UIBindingDispatch.IsMainThread)");
-            sb.Append(Indent3).AppendLine("{");
-            sb.Append(Indent4).AppendLine("var __cycle = global::System.Threading.Volatile.Read(ref __uiCycle);");
-            sb.Append(Indent4).Append("global::ObFramework.Plugins.UI.UIBindingDispatch.Post(() => { if (__uiBound && __cycle == __uiCycle) ")
-                .Append(repostCall).AppendLine("; });");
-            sb.Append(Indent3).AppendLine("    return;");
-            sb.Append(Indent3).AppendLine("}");
-        }
-
         private static void EmitControlGuard(StringBuilder sb, string field)
         {
             sb.Append(Indent3).Append("if (!__uiBound || __view == null || !").Append(Runtime).Append(".IsValid(").Append(field).AppendLine("))");
@@ -92,14 +85,16 @@ namespace ObFramework.Generator.Binding
         {
             var value = binding.Source switch
             {
-                ValueSourceKind.Bool => access,
-                ValueSourceKind.Float => "(float)" + access,
-                _ => display + " ?? string.Empty",
+                ValueSourceKind.Bool => binding.IsBindable ? "(__source != null && __source.Value)" : access,
+                ValueSourceKind.Float => binding.IsBindable
+                    ? "(__source == null ? 0f : (float)__source.Value)"
+                    : "(float)" + access,
+                _ => binding.IsBindable ? display : display + " ?? string.Empty",
             };
-            sb.Append(Indent3).AppendLine("__uiUpdating = true;");
+            sb.Append(Indent3).AppendLine("__uiUpdating++;");
             sb.Append(Indent3).Append("try { ").Append(Runtime).Append(".SetValue(")
                 .Append(field).Append(", ").Append(value).AppendLine("); }");
-            sb.Append(Indent3).AppendLine("finally { __uiUpdating = false; }");
+            sb.Append(Indent3).AppendLine("finally { __uiUpdating--; }");
         }
 
         private static void EmitInteractable(StringBuilder sb, string field)
@@ -109,7 +104,7 @@ namespace ObFramework.Generator.Binding
 
         private static void EmitUpdateGuard(StringBuilder sb, bool requireView)
         {
-            sb.Append(Indent3).Append("if (!__uiBound || __uiUpdating").AppendLine(requireView ? " || __view == null)" : ")");
+            sb.Append(Indent3).Append("if (!__uiBound || __uiUpdating > 0").AppendLine(requireView ? " || __view == null)" : ")");
         }
 
         private static string? CurrentControlValueExpression(CommandBindingPlan binding, string field)

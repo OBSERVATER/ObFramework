@@ -87,6 +87,9 @@ namespace ObFramework.Generator.Binding
         public ITypeSymbol Type = null!;
         public bool Writable;
         public bool Generated;
+        public bool IsBindable;
+        public ITypeSymbol? SourceType;
+        public INamedTypeSymbol? BindableInterfaceType;
     }
 
     internal sealed class ViewCommandInfo
@@ -109,6 +112,8 @@ namespace ObFramework.Generator.Binding
     {
         private static readonly string ObservablePropertyName = "ObFramework.Plugins.UI.ObservablePropertyAttribute";
         private static readonly string RelayCommandName = "ObFramework.Plugins.UI.RelayCommandAttribute";
+        private static readonly string ReadonlyBindablePropertyName = "ObFramework.Core.IReadonlyBindableProperty`1";
+        private static readonly string BindablePropertyName = "ObFramework.Core.IBindableProperty`1";
 
         public INamedTypeSymbol View = null!;
         public bool HasSource;
@@ -186,10 +191,13 @@ namespace ObFramework.Generator.Binding
         }
 
         /// <summary>Resolves a View property for a [UIBindData] attribute argument.</summary>
-        public ViewPropertyInfo? FindProperty(string name, Compilation compilation, INamedTypeSymbol controller)
+        public ViewPropertyInfo? FindProperty(string name, Compilation compilation, INamedTypeSymbol controller,
+            List<Diagnostic> diagnostics, Location location, out bool reported)
         {
+            reported = false;
             if (ObservableProperties.TryGetValue(name, out var generated))
-                return generated;
+                return ResolveBindableInfo(name, generated.Type, generated: true, fallbackWritable: true, generated,
+                    compilation, diagnostics, location, out reported);
 
             foreach (var member in View.GetMembers(name))
             {
@@ -198,28 +206,125 @@ namespace ObFramework.Generator.Binding
                     if (property.IsStatic || !IsAccessible(compilation, property.GetMethod, controller))
                         continue;
                     var setter = property.SetMethod;
-                    return new ViewPropertyInfo
-                    {
-                        Name = name,
-                        Type = property.Type,
-                        Writable = setter != null && !setter.IsInitOnly && IsAccessible(compilation, setter, controller),
-                        Generated = false,
-                    };
+                    var writable = setter != null && !setter.IsInitOnly && IsAccessible(compilation, setter, controller);
+                    return ResolveBindableInfo(name, property.Type, generated: false, fallbackWritable: writable,
+                        fallback: null, compilation, diagnostics, location, out reported);
                 }
 
-                if (member is IFieldSymbol field && !field.IsStatic && !field.IsConst)
+                if (member is IFieldSymbol field && !field.IsStatic && !field.IsConst &&
+                    compilation.IsSymbolAccessibleWithin(field, controller))
                 {
-                    return new ViewPropertyInfo
-                    {
-                        Name = name,
-                        Type = field.Type,
-                        Writable = true,
-                        Generated = false,
-                    };
+                    return ResolveBindableInfo(name, field.Type, generated: false, fallbackWritable: !field.IsReadOnly,
+                        fallback: null, compilation, diagnostics, location, out reported);
                 }
             }
 
             return null;
+        }
+
+        private ViewPropertyInfo? ResolveBindableInfo(string name, ITypeSymbol memberType, bool generated,
+            bool fallbackWritable, ViewPropertyInfo? fallback, Compilation compilation, List<Diagnostic> diagnostics,
+            Location location, out bool reported)
+        {
+            reported = false;
+            if (!TryResolveBindableProperty(compilation, memberType, out var bindableInterface, out var valueType,
+                    out var bindableWritable, out var error))
+            {
+                return fallback ?? new ViewPropertyInfo
+                {
+                    Name = name,
+                    Type = memberType,
+                    Writable = fallbackWritable,
+                    Generated = generated,
+                };
+            }
+
+            if (error != null)
+            {
+                diagnostics.Add(Diagnostic.Create(UIBindingDiagnostics.InvalidDeclaration, location,
+                    $"Binding source '{View.Name}.{name}' has ambiguous BindableProperty interfaces: {error}"));
+                reported = true;
+                return null;
+            }
+
+            return new ViewPropertyInfo
+            {
+                Name = name,
+                Type = valueType!,
+                SourceType = memberType,
+                BindableInterfaceType = bindableInterface,
+                Writable = bindableWritable,
+                Generated = generated,
+                IsBindable = true,
+            };
+        }
+
+        private static bool TryResolveBindableProperty(Compilation compilation, ITypeSymbol type,
+            out INamedTypeSymbol? bindableInterface, out ITypeSymbol? valueType, out bool writable, out string? error)
+        {
+            bindableInterface = null;
+            valueType = null;
+            writable = false;
+            error = null;
+
+            var readonlyDef = compilation.GetTypeByMetadataName(ReadonlyBindablePropertyName);
+            var writableDef = compilation.GetTypeByMetadataName(BindablePropertyName);
+            if (readonlyDef == null && writableDef == null)
+                return false;
+
+            INamedTypeSymbol? matchedWritable = null;
+            INamedTypeSymbol? matchedReadonly = null;
+            // AllInterfaces already contains each inherited interface once.
+            var candidates = type.AllInterfaces;
+            if (type is INamedTypeSymbol named && named.TypeKind == TypeKind.Interface)
+                candidates = candidates.Add(named);
+
+            foreach (var iface in candidates)
+            {
+                var def = iface.OriginalDefinition;
+                if (writableDef != null && Same(def, writableDef) && iface.TypeArguments.Length == 1)
+                {
+                    if (matchedWritable != null && !Same(matchedWritable.TypeArguments[0], iface.TypeArguments[0]))
+                    {
+                        error = $"implements both '{matchedWritable}' and '{iface}'.";
+                        return true;
+                    }
+                    matchedWritable ??= iface;
+                }
+                else if (readonlyDef != null && Same(def, readonlyDef) && iface.TypeArguments.Length == 1)
+                {
+                    if (matchedReadonly != null && !Same(matchedReadonly.TypeArguments[0], iface.TypeArguments[0]))
+                    {
+                        error = $"implements both '{matchedReadonly}' and '{iface}'.";
+                        return true;
+                    }
+                    matchedReadonly ??= iface;
+                }
+            }
+
+            if (matchedWritable == null && matchedReadonly == null)
+                return false;
+
+            if (matchedWritable != null && matchedReadonly != null &&
+                !Same(matchedWritable.TypeArguments[0], matchedReadonly.TypeArguments[0]))
+            {
+                error = $"implements both '{matchedWritable}' and '{matchedReadonly}'.";
+                return true;
+            }
+
+            if (matchedWritable != null)
+            {
+                bindableInterface = matchedWritable;
+                valueType = matchedWritable.TypeArguments[0];
+                writable = true;
+            }
+            else
+            {
+                bindableInterface = matchedReadonly;
+                valueType = matchedReadonly!.TypeArguments[0];
+                writable = false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -484,11 +589,19 @@ namespace ObFramework.Generator.Binding
         public string PropertyName = string.Empty;
         public ITypeSymbol PropertyType = null!;
         public bool TwoWay;
+        public bool IsBindable;
+        public string? BindableInterfaceExpression;
         public string? FormatLiteral;
         public ValueSourceKind Source;
         public ValueConversion? WriteConversion;
         public string RefreshMethod = string.Empty;
         public string? HandlerMethod;
+
+        public string? BindableSourceField;
+        public string? BindableHandlerField;
+        public string? BindableSyncMethod;
+        public string? BindableWriteFlagField;
+        public string? BindableWrittenValueField;
     }
 
     internal sealed class CommandBindingPlan
@@ -694,19 +807,24 @@ namespace ObFramework.Generator.Binding
                 return null;
             }
 
-            var property = model.FindProperty(propertyName!, compilation, controller);
+            var property = model.FindProperty(propertyName!, compilation, controller, diagnostics, location, out var reported);
             if (property == null)
             {
-                Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
-                    $"Business view '{model.View.Name}' has no [ObservableProperty] source field generating property '{propertyName}' and no readable member with that name.");
+                if (!reported)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                        $"Business view '{model.View.Name}' has no [ObservableProperty] source field generating property '{propertyName}' and no readable member with that name.");
+                }
                 return null;
             }
 
             var twoWay = mode == TwoWayMode;
             if (twoWay && !property.Writable)
             {
-                Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
-                    $"TwoWay binding target '{model.View.Name}.{propertyName}' has no accessible setter.");
+                var message = property.IsBindable
+                    ? $"TwoWay binding target '{model.View.Name}.{propertyName}' is a read-only BindableProperty ('{property.SourceType}'); use UIBindMode.OneWay or expose IBindableProperty<T>."
+                    : $"TwoWay binding target '{model.View.Name}.{propertyName}' has no accessible setter.";
+                Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location, message);
                 return null;
             }
 
@@ -740,6 +858,7 @@ namespace ObFramework.Generator.Binding
             }
 
             var format = ReadFormat(attribute);
+            var isBindable = property.IsBindable;
             return new DataBindingPlan
             {
                 Field = field,
@@ -749,11 +868,18 @@ namespace ObFramework.Generator.Binding
                 PropertyName = propertyName!,
                 PropertyType = property.Type,
                 TwoWay = twoWay,
+                IsBindable = isBindable,
+                BindableInterfaceExpression = isBindable ? Qualified(property.BindableInterfaceType!) : null,
                 FormatLiteral = format == null ? null : SymbolDisplay.FormatLiteral(format, quote: true),
                 Source = source,
                 WriteConversion = writeConversion,
                 RefreshMethod = "__RefreshData" + memberName,
                 HandlerMethod = twoWay && source != ValueSourceKind.None ? "__OnData" + memberName + "ValueChanged" : null,
+                BindableSourceField = isBindable ? "__bindableSource_" + memberName : null,
+                BindableHandlerField = isBindable ? "__bindableHandler_" + memberName : null,
+                BindableSyncMethod = isBindable ? "__SyncBindable" + memberName : null,
+                BindableWriteFlagField = isBindable && twoWay ? "__writing" + memberName : null,
+                BindableWrittenValueField = isBindable && twoWay ? "__written" + memberName : null,
             };
         }
 
