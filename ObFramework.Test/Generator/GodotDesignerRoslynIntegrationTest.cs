@@ -27,8 +27,9 @@ public sealed class GodotDesignerRoslynIntegrationTest
         return null;
     }
 
-    [Test]
-    public void GeneratedPlayerFilesCompileInCSharp9AndSynchronizeTwoWayAndOneWay()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void GeneratedPlayerFilesCompileInCSharp9AndSynchronizeTwoWayAndOneWay(bool useExistingPartial)
     {
         var packagesRoot = FindPackagesRoot();
         if (packagesRoot == null)
@@ -118,16 +119,41 @@ public sealed class GodotDesignerRoslynIntegrationTest
             """;
         existingType.GetProperty("ViewManualSource")!.SetValue(existing, customViewManual);
 
-        var genResult = generatorType.GetMethod("Generate")!.Invoke(null, new object?[]
-            { roundTripped, "res://UI/Player/PlayerWindow.tscn", existing, null })!;
-        Assert.That(genResult.GetType().GetProperty("Success")!.GetValue(genResult), Is.EqualTo(true));
+        const string businessPartial = """
+            using ObFramework.Plugins.UI;
+            namespace Game.UI
+            {
+                public partial class PlayerView
+                {
+                    [ObservableProperty] private global::System.String m__playerName = "Original";
+                    public sealed class SubmitCommand : AUICommand
+                    {
+                        public SubmitCommand(PlayerView view) : base(view, nameof(SubmitCommand)) { }
+                        protected override void ExecuteCore() { ((PlayerView)View).SubmitCount++; }
+                    }
+                }
+            }
+            """;
+        if (useExistingPartial)
+        {
+            customViewManual = customViewManual.Replace("partial void OnSubmit() => SubmitCount++;", "");
+            existingType.GetProperty("ViewManualSource")!.SetValue(existing, customViewManual);
+            existingType.GetProperty("AdditionalSources")!.SetValue(existing, new[] { businessPartial });
+        }
 
-        var files = ((System.Collections.IEnumerable)genResult.GetType().GetProperty("Files")!.GetValue(genResult)!)
-            .Cast<object>()
-            .ToDictionary(
+        Dictionary<string, string> Generate(object input, string scene)
+        {
+            var result = generatorType.GetMethod("Generate")!.Invoke(null, new object?[] { input, scene, existing, null })!;
+            var diagnostics = (System.Collections.IEnumerable)result.GetType().GetProperty("Diagnostics")!.GetValue(result)!;
+            Assert.That(result.GetType().GetProperty("Success")!.GetValue(result), Is.EqualTo(true),
+                string.Join(Environment.NewLine, diagnostics.Cast<object>()));
+            var output = (System.Collections.IEnumerable)result.GetType().GetProperty("Files")!.GetValue(result)!;
+            return output.Cast<object>().ToDictionary(
                 f => (string)f.GetType().GetProperty("RelativePath")!.GetValue(f)!,
                 f => (string)f.GetType().GetProperty("Content")!.GetValue(f)!);
+        }
 
+        var files = Generate(roundTripped, "res://UI/Player/PlayerWindow.tscn");
         Assert.That(files.Keys, Is.EquivalentTo(new[]
         {
             "UI/Player/PlayerView.cs",
@@ -137,7 +163,25 @@ public sealed class GodotDesignerRoslynIntegrationTest
         }));
         Assert.That(files["UI/Player/PlayerView.cs"], Is.EqualTo(customViewManual));
         Assert.That(files["UI/Player/PlayerView.g.cs"], Does.Not.Contain("Godot"));
-        Assert.That(Regex.Matches(files["UI/Player/PlayerView.g.cs"], @"private string _playerName\b").Count, Is.EqualTo(1));
+        Assert.That(Regex.Matches(files["UI/Player/PlayerView.g.cs"], @"private string _playerName\b").Count,
+            Is.EqualTo(useExistingPartial ? 0 : 1));
+        if (useExistingPartial) files["Business/Commands.cs"] = businessPartial;
+
+        // A second saved scene initially shares all members. Removing its slider and button
+        // must leave the first window operational and keep the same business declarations.
+        var shared = files["UI/Player/PlayerView.g.cs"];
+        existingType.GetProperty("ViewGeneratedSource")!.SetValue(existing, shared);
+        configType.GetProperty("WindowName")!.SetValue(config, "SummaryWindow");
+        const string summaryPath = "res://UI/Player/SummaryWindow.tscn";
+        var summary = Generate(config, summaryPath);
+        existingType.GetProperty("WindowManualSource")!.SetValue(existing, summary["UI/Player/SummaryWindow.cs"]);
+        existingType.GetProperty("WindowGeneratedSource")!.SetValue(existing, summary["UI/Player/SummaryWindow.g.cs"]);
+        ((System.Collections.IList)list).Clear();
+        addMethod.Invoke(list, new[] { MakeEntry("Heading", "Label", "_heading", "Data", "PlayerName", "string", "OneWay") });
+        summary = Generate(config, summaryPath);
+        Assert.That(summary["UI/Player/PlayerView.g.cs"], Is.EqualTo(shared));
+        files["UI/Player/SummaryWindow.cs"] = summary["UI/Player/SummaryWindow.cs"];
+        files["UI/Player/SummaryWindow.g.cs"] = summary["UI/Player/SummaryWindow.g.cs"];
 
         // 2. Compile generated files + minimal Godot stubs in C# 9 using real CdeGenerator & Godot ViewBindingGenerator.
         const string godotStub = """
@@ -248,14 +292,23 @@ public sealed class GodotDesignerRoslynIntegrationTest
                     bindings.Attach(view);
                     bindings.RefreshBindings();
 
-                    // Input -> View -> Label
+                    var summary = new Game.UI.SummaryWindow();
+                    var heading = new Godot.Label();
+                    summary.Children["Heading"] = heading;
+                    summary._Ready();
+                    var summaryBindings = (ObFramework.Plugins.UI.Controls.IGeneratedUIBinding)summary;
+                    summaryBindings.Attach(view);
+                    summaryBindings.RefreshBindings();
+
+                    // Input -> View -> both native windows
                     input.SimulateUserInput("Alice");
-                    if (view.PlayerName != "Alice" || label.Text != "Alice")
+                    if (view.PlayerName != "Alice" || label.Text != "Alice" || heading.Text != "Alice")
                         throw new Exception($"TwoWay input failed: view={view.PlayerName}, label={label.Text}");
 
+                    summaryBindings.Detach();
                     // View -> Input & Label
                     view.PlayerName = "Bob";
-                    if (input.Text != "Bob" || label.Text != "Bob")
+                    if (input.Text != "Bob" || label.Text != "Bob" || heading.Text != "Alice")
                         throw new Exception($"View update failed: input={input.Text}, label={label.Text}");
 
                     // Slider TwoWay
