@@ -27,4 +27,7 @@
         <Compile Include="../ObFramework.Generator/Binding/*.cs" Link="Binding/%(Filename)%(Extension)" />
         <Compile Include="../ObFramework.Generator/Binding/Portable/*.cs" Link="Binding/Portable/%(Filename)%(Extension)" />
     </ItemGroup>
+    <ItemGroup>
+        <Compile Include="../ObFramework.Generator/Shared/DirtyMaskEmitter.cs" Link="Shared/DirtyMaskEmitter.cs" />
+    </ItemGroup>
 </Project>

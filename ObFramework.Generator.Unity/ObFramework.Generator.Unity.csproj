@@ -24,4 +24,7 @@
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
   </ItemGroup>
 
+    <ItemGroup>
+        <Compile Include="../ObFramework.Generator/Shared/DirtyMaskEmitter.cs" Link="Shared/DirtyMaskEmitter.cs" />
+    </ItemGroup>
 </Project>

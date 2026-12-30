@@ -21,4 +21,7 @@
     <ItemGroup>
         <Compile Remove="Binding/**/*.cs" />
     </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="ObFramework.Test" />
+    </ItemGroup>
 </Project>
