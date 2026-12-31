@@ -8,6 +8,9 @@ using ObFramework.Core.ViewBinding;
 
 namespace ObFramework.Adapter.Godot.ViewBinding
 {
+    /// <summary>Marks a native child whose View and display lifetime are managed explicitly by its parent.</summary>
+    public interface IParentBoundComponent { }
+
     // The scene tree owns node and tick lifetimes. Optional presentation code handles display bindings.
     internal interface IViewPresentation
     {
@@ -61,7 +64,7 @@ namespace ObFramework.Adapter.Godot.ViewBinding
 
         private void OnNodeAdded(Node node)
         {
-            if (!IsReady || node is not IGeneratedViewBinding<IController> source ||
+            if (!IsReady || node is IParentBoundComponent || node is not IGeneratedViewBinding<IController> source ||
                 source.ControllerType != node.GetType() || Find(node) != null)
                 return;
 
@@ -94,7 +97,7 @@ namespace ObFramework.Adapter.Godot.ViewBinding
             if (!GodotObject.IsInstanceValid(node) || !node.IsInsideTree() || node.IsQueuedForDeletion()) return;
             var binding = Find(node);
             if (binding != null) bindings.Add(binding);
-            else if (requireBinding && node is IGeneratedViewBinding<IController> source && source.ControllerType == node.GetType())
+            else if (requireBinding && node is not IParentBoundComponent && node is IGeneratedViewBinding<IController> source && source.ControllerType == node.GetType())
                 throw new InvalidOperationException($"Node '{node.GetPath()}' did not create its View.");
             foreach (var child in node.GetChildren()) CollectBranch(child, bindings, requireBinding);
         }

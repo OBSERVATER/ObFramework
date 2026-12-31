@@ -1,34 +1,8 @@
-using System.Reflection;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using ObFramework.Core;
-using ObFramework.Generator.Unity;
-
 namespace ObFramework.Test.Generator;
 
 [TestFixture]
 public class ViewBindingGeneratorTest
 {
-    private const string AdapterSurface = """
-        using System;
-        using ObFramework.Core;
-        using UnityEngine;
-        namespace UnityEngine
-        {
-            public class Object { }
-            public class MonoBehaviour : Object { }
-        }
-        namespace ObFramework.Adapter.Unity.ViewBinding
-        {
-            public static class GeneratedViewBinding
-            {
-                public static void OnEnable(MonoBehaviour controller) { }
-                public static void OnDisable(MonoBehaviour controller) { }
-                public static void OnDestroy(MonoBehaviour controller) { }
-            }
-        }
-        """;
-
     [Test]
     public void GeneratedFactoryCreatesOneViewPerControllerWithExistingArchitectureDependencies()
     {
@@ -81,14 +55,7 @@ public class ViewBindingGeneratorTest
                 }
             }
             """;
-        var compilation = Generate(source, out var diagnostics);
-        Assert.That(diagnostics, Is.Empty);
-
-        using var assemblyBytes = new MemoryStream();
-        var result = compilation.Emit(assemblyBytes);
-        Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-        var assembly = Assembly.Load(assemblyBytes.ToArray());
-        Assert.That(assembly.GetType("Exercise")!.GetMethod("Run")!.Invoke(null, null), Is.EqualTo(true));
+        BindingTestHarness.Run("Unity", source, "Exercise");
     }
 
     [TestCase("class", ", IMonsterView", "", "", "OBFV001")]
@@ -119,24 +86,6 @@ public class ViewBindingGeneratorTest
             }
             """;
 
-        Generate(source, out var diagnostics);
-        Assert.That(diagnostics.Select(error => error.Id), Is.EqualTo(new[] { expected }));
-        Assert.That(diagnostics.Single().Severity, Is.EqualTo(DiagnosticSeverity.Error));
-    }
-
-    private static Compilation Generate(string source, out IReadOnlyList<Diagnostic> diagnostics)
-    {
-        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9);
-        var platform = (string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!;
-        var references = platform.Split(Path.PathSeparator).Append(typeof(IArchitecture).Assembly.Location)
-            .Distinct().Select(path => MetadataReference.CreateFromFile(path));
-        var compilation = CSharpCompilation.Create($"ViewBinding_{Guid.NewGuid():N}",
-            new[] { CSharpSyntaxTree.ParseText(AdapterSurface, parseOptions), CSharpSyntaxTree.ParseText(source, parseOptions) },
-            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-        CSharpGeneratorDriver.Create(new[] { new ViewBindingGenerator().AsSourceGenerator() }, parseOptions: parseOptions)
-            .RunGeneratorsAndUpdateCompilation(compilation, out var result, out var errors);
-        diagnostics = errors;
-        return result;
+        BindingTestHarness.AssertError("Unity", source, expected, callback == "" ? "BindView(" : "OnDisable");
     }
 }

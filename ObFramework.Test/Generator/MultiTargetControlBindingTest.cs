@@ -1,11 +1,3 @@
-using System.Reflection;
-using System.Runtime.ExceptionServices;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using ObFramework.Core;
-using ObFramework.Generator.Integrated.CDE;
-using ObFramework.Plugins.UI;
-
 namespace ObFramework.Test.Generator;
 
 /// <summary>
@@ -319,30 +311,15 @@ public sealed class MultiTargetControlBindingTest
             }
             """;
 
-        var compilation = UnityBindingTestHarness.Compile(source);
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        UnityBindingTestHarness.RunExercise(compilation, "MultiTargetUnitySample.Exercise");
+        BindingTestHarness.Run("Unity", source, "MultiTargetUnitySample.Exercise");
     }
 
     [TestCase("Godot")]
     [TestCase("UnrealSharp")]
     public void PortableEnginesSupportMultipleTargetsCustomControlsAndIndependentRefresh(string engine)
     {
-        bool godot = engine == "Godot";
-        string native = godot ? "Godot" : "UnrealSharp.UMG";
-        string root = godot ? "GodotObject" : "UObject";
-        string rootNs = godot ? "Godot" : "UnrealSharp.CoreUObject";
-        string node = godot ? "Node" : "UUserWidget";
-        string baseWidget = godot ? "CanvasItem" : "UWidget";
-        string label = godot ? "Label" : "UTextBlock";
-        string input = godot ? "LineEdit" : "UEditableTextBox";
-        string button = godot ? "Button" : "UButton";
-        string slider = godot ? "Slider" : "USlider";
-        string colorProp = godot ? "Modulate" : "ColorAndOpacity";
-        string visibleProp = godot ? "Visible" : "IsEnabled";
-        string runtime = godot ? "ObFramework.Plugins.Godot.UI" : "ObFramework.Plugins.UnrealSharp.UI";
+        var controls = new PortableControls(engine);
 
-        string usingRoot = godot ? "" : $"using {rootNs};";
         string source = $$"""
             using System;
             using System.Collections.Generic;
@@ -350,122 +327,15 @@ public sealed class MultiTargetControlBindingTest
             using ObFramework.Core.ViewBinding;
             using ObFramework.Plugins.UI;
             using ObFramework.Plugins.UI.Controls;
-            {{usingRoot}}
-            using {{native}};
+            using {{controls.Native}};
 
-            namespace {{rootNs}}
+            namespace {{controls.Native}}
             {
-                public class {{root}} { public bool IsAlive = true; }
-            }
-
-            namespace {{native}}
-            {
-                public struct EngineColor : IEquatable<EngineColor>
-                {
-                    public readonly int Value;
-                    public EngineColor(int value) => Value = value;
-                    public bool Equals(EngineColor other) => Value == other.Value;
-                    public override bool Equals(object obj) => obj is EngineColor other && Equals(other);
-                    public override int GetHashCode() => Value;
-                }
-
-                public class {{node}} : {{root}} { }
-
-                public class {{baseWidget}} : {{node}}
-                {
-                    private EngineColor _color;
-                    private bool _flag;
-                    public int ColorWrites;
-                    public int FlagWrites;
-
-                    public EngineColor {{colorProp}} { get => _color; set { ColorWrites++; _color = value; } }
-                    public bool {{visibleProp}} { get => _flag; set { FlagWrites++; _flag = value; } }
-                }
-
-                public class {{label}} : {{baseWidget}}
-                {
-                    public string Text = "";
-                    public int TextWrites;
-                }
-
-                public class {{input}} : {{baseWidget}}
-                {
-                    private string _text = "";
-                    public int TextWrites;
-                    public event Action<string> TextChanged;
-                    public string Text
-                    {
-                        get => _text;
-                        set { TextWrites++; _text = value; TextChanged?.Invoke(value); }
-                    }
-                    public void SimulateInput(string value) { _text = value; TextChanged?.Invoke(value); }
-                }
-
-                public class {{slider}} : {{baseWidget}}
-                {
-                    private double _value;
-                    public int ValueWrites;
-                    public event Action<float> ValueChanged;
-                    public double Value
-                    {
-                        get => _value;
-                        set { ValueWrites++; _value = value; ValueChanged?.Invoke((float)value); }
-                    }
-                    public void SimulateDrag(float value) { _value = value; ValueChanged?.Invoke(value); }
-                }
-
-                public class {{button}} : {{baseWidget}}
-                {
-                    public bool Interactable = true;
-                    public event Action Clicked;
-                    public void Press() => Clicked?.Invoke();
-                }
-
-                public sealed class CustomBadge : {{baseWidget}}
+                public sealed class CustomBadge : {{controls.BaseWidget}}
                 {
                     private string _caption;
                     public int CaptionWrites;
                     public string Caption { get => _caption; set { CaptionWrites++; _caption = value; } }
-                }
-            }
-
-            namespace {{runtime}}
-            {
-                public static class GeneratedUIBindingRuntime
-                {
-                    public static bool IsValid({{root}} control) => control != null && control.IsAlive;
-                    public static Action BindChange({{input}} control, Action<string> callback)
-                    {
-                        control.TextChanged += callback;
-                        return () => control.TextChanged -= callback;
-                    }
-                    public static Action BindChange({{slider}} control, Action<float> callback)
-                    {
-                        control.ValueChanged += callback;
-                        return () => control.ValueChanged -= callback;
-                    }
-                    public static Action BindCommand({{button}} control, Action callback)
-                    {
-                        control.Clicked += callback;
-                        return () => control.Clicked -= callback;
-                    }
-                    public static void SetValue({{label}} control, string value)
-                    {
-                        if (control.Text != value) { control.TextWrites++; control.Text = value; }
-                    }
-                    public static void SetValue({{input}} control, string value)
-                    {
-                        if (control.Text != value) control.Text = value;
-                    }
-                    public static void SetValue({{slider}} control, float value)
-                    {
-                        if (Math.Abs(control.Value - value) > 0.0001) control.Value = value;
-                    }
-                    public static float GetValue({{slider}} control) => (float)control.Value;
-                    public static void SetInteractable({{button}} control, bool value) => control.Interactable = value;
-                    public static void Send({{node}} window, AUIView view, ACommand command) =>
-                        UIBindingDispatch.Send(view, command, Report);
-                    public static void Report(Exception error) => throw error;
                 }
             }
 
@@ -501,23 +371,23 @@ public sealed class MultiTargetControlBindingTest
                 }
 
                 [BindView(typeof(PortableView), typeof(IPortableMultiView))]
-                public partial class PortableWindow : {{node}}, IPortableMultiView
+                public partial class PortableWindow : {{controls.Node}}, IPortableMultiView
                 {
                     [UIBindData(nameof(PortableView.Title))]
-                    [UIBindData(nameof(PortableView.Tint), Target = "{{colorProp}}")]
-                    [UIBindData(nameof(PortableView.Flag), Target = "{{visibleProp}}")]
-                    public {{label}} TitleLabel = new();
+                    [UIBindData(nameof(PortableView.Tint), Target = "{{controls.ColorProp}}")]
+                    [UIBindData(nameof(PortableView.Flag), Target = "{{controls.VisibleProp}}")]
+                    public {{controls.Label}} TitleLabel = new();
 
                     [UIBindData(nameof(PortableView.Draft), Target = "Text", Mode = UIBindMode.TwoWay)]
-                    [UIBindData(nameof(PortableView.Tint), Target = "{{colorProp}}")]
-                    public {{input}} DraftInput = new();
+                    [UIBindData(nameof(PortableView.Tint), Target = "{{controls.ColorProp}}")]
+                    public {{controls.Input}} DraftInput = new();
 
                     [UIBindData(nameof(PortableView.Volume), Target = "Value", Mode = UIBindMode.TwoWay)]
-                    public {{slider}} VolumeSlider = new();
+                    public {{controls.Slider}} VolumeSlider = new();
 
-                    [UIBindData(nameof(PortableView.Tint), Target = "{{colorProp}}")]
+                    [UIBindData(nameof(PortableView.Tint), Target = "{{controls.ColorProp}}")]
                     [UIBindCommand(nameof(PortableView.SubmitCommand))]
-                    public {{button}} SubmitButton = new();
+                    public {{controls.Button}} SubmitButton = new();
 
                     [UIBindData(nameof(PortableView.DynamicCaption), Target = "Caption")]
                     public CustomBadge Badge = new();
@@ -528,12 +398,7 @@ public sealed class MultiTargetControlBindingTest
                     [UIBindData(nameof(PortableView.Title), Target = "Status")]
                     public PlainStatusBox Plain = new();
                 }
-            }
-            """;
 
-        const string exercise = """
-            namespace MultiTargetPortableSample
-            {
                 public static class Exercise
                 {
                     private static void Require(bool condition, string message)
@@ -554,11 +419,11 @@ public sealed class MultiTargetControlBindingTest
                             bindings.RefreshBindings();
 
                             Require(window.TitleLabel.Text == "Hello" && window.TitleLabel.TextWrites == 1, "default text initial");
-                            Require(window.TitleLabel.{{colorProp}}.Value == 10 && window.TitleLabel.ColorWrites == 1, "explicit color initial");
-                            Require(window.TitleLabel.{{visibleProp}} && window.TitleLabel.FlagWrites == 1, "explicit flag initial");
+                            Require(window.TitleLabel.{{controls.ColorProp}}.Value == 10 && window.TitleLabel.ColorWrites == 1, "explicit color initial");
+                            Require(window.TitleLabel.{{controls.VisibleProp}} && window.TitleLabel.FlagWrites == 1, "explicit flag initial");
                             Require(window.Badge.Caption == "C0" && window.ScoreBadge.Caption == "Score: 7", "custom badge + formatted target");
                             Require(window.Plain.Status == "Hello", "plain non-native control updated");
-                            Require(window.SubmitButton.{{colorProp}}.Value == 10, "button explicit target alongside command");
+                            Require(window.SubmitButton.{{controls.ColorProp}}.Value == 10, "button explicit target alongside command");
 
                             // Independent refresh on same Label
                             view.Title = "World";
@@ -604,10 +469,7 @@ public sealed class MultiTargetControlBindingTest
             }
             """;
 
-        var fullSource = source + Environment.NewLine + exercise.Replace("{{colorProp}}", colorProp).Replace("{{visibleProp}}", visibleProp);
-        var (assembly, diagnostics) = CompilePortable(engine, fullSource);
-        Assert.That(diagnostics, Is.Empty, string.Join(Environment.NewLine, diagnostics));
-        InvokeRun(assembly, "MultiTargetPortableSample.Exercise");
+        BindingTestHarness.Run(engine, source, "MultiTargetPortableSample.Exercise", controls.Source);
     }
 
     [TestCase("DuplicateDefaultAndExplicit", """
@@ -966,24 +828,14 @@ public sealed class MultiTargetControlBindingTest
             }
             """;
 
-        var compilation = UnityBindingTestHarness.Compile(source);
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        UnityBindingTestHarness.RunExercise(compilation, "MultiTargetUnityAuditSample.Exercise");
+        BindingTestHarness.Run("Unity", source, "MultiTargetUnityAuditSample.Exercise");
     }
 
     [TestCase("Godot", "Editable")]
     [TestCase("UnrealSharp", "IsEnabled")]
     public void PortableAuditRegressionsCoverInterfaceLivenessFieldCollisionAndDiagnostics(string engine, string inputInteractable)
     {
-        bool godot = engine == "Godot";
-        string native = godot ? "Godot" : "UnrealSharp.UMG";
-        string root = godot ? "GodotObject" : "UObject";
-        string rootNs = godot ? "Godot" : "UnrealSharp.CoreUObject";
-        string node = godot ? "Node" : "UUserWidget";
-        string input = godot ? "LineEdit" : "UEditableTextBox";
-        string slider = godot ? "Slider" : "USlider";
-        string runtime = godot ? "ObFramework.Plugins.Godot.UI" : "ObFramework.Plugins.UnrealSharp.UI";
-        string usingRoot = godot ? "" : $"using {rootNs};";
+        var controls = new PortableControls(engine);
 
         // 1. Runtime test: interface-typed native liveness + __value field + BindableProperty TwoWay echo guard.
         string runtimeSource = $$"""
@@ -993,41 +845,12 @@ public sealed class MultiTargetControlBindingTest
             using ObFramework.Core.ViewBinding;
             using ObFramework.Plugins.UI;
             using ObFramework.Plugins.UI.Controls;
-            {{usingRoot}}
-            using {{native}};
+            using {{controls.Native}};
 
-            namespace {{rootNs}}
-            {
-                public class {{root}} { public bool IsAlive = true; }
-            }
-            namespace {{native}}
-            {
-                public class {{node}} : {{root}} { }
-                public class {{input}} : {{node}}
-                {
-                    private string _text = "";
-                    public event Action<string> TextChanged;
-                    public string Text { get => _text; set { _text = value; TextChanged?.Invoke(value); } }
-                    public void SimulateInput(string value) { _text = value; TextChanged?.Invoke(value); }
-                }
-            }
-            namespace {{runtime}}
-            {
-                public static class GeneratedUIBindingRuntime
-                {
-                    public static bool IsValid({{root}} control) => control != null && control.IsAlive;
-                    public static Action BindChange({{input}} control, Action<string> callback)
-                    {
-                        control.TextChanged += callback;
-                        return () => control.TextChanged -= callback;
-                    }
-                    public static void Report(Exception error) => throw error;
-                }
-            }
             namespace PortableAuditSample
             {
                 public interface ICaption { string Caption { get; set; } }
-                public sealed class NativeCaption : {{node}}, ICaption
+                public sealed class NativeCaption : {{controls.Node}}, ICaption
                 {
                     public int Writes;
                     private string _caption;
@@ -1069,7 +892,7 @@ public sealed class MultiTargetControlBindingTest
                     public TrackedString Draft { get; } = new TrackedString("D0");
                 }
                 [BindView(typeof(AuditView), typeof(IAuditWin))]
-                public partial class AuditWindow : {{node}}, IAuditWin
+                public partial class AuditWindow : {{controls.Node}}, IAuditWin
                 {
                     [UIBindData(nameof(AuditView.Title), Target = "Caption")]
                     public ICaption NativeIface;
@@ -1078,7 +901,7 @@ public sealed class MultiTargetControlBindingTest
                     [UIBindData(nameof(AuditView.Title), Target = "Caption")]
                     public PlainCaption __value;
                     [UIBindData(nameof(AuditView.Draft), Target = "Text", Mode = UIBindMode.TwoWay)]
-                    public {{input}} DraftInput = new();
+                    public {{controls.Input}} DraftInput = new();
                 }
                 public static class Exercise
                 {
@@ -1109,22 +932,20 @@ public sealed class MultiTargetControlBindingTest
             }
             """;
 
-        var (assembly, runtimeDiags) = CompilePortable(engine, runtimeSource);
-        Assert.That(runtimeDiags, Is.Empty, string.Join(Environment.NewLine, runtimeDiags));
-        InvokeRun(assembly, "PortableAuditSample.Exercise");
+        BindingTestHarness.Run(engine, runtimeSource, "PortableAuditSample.Exercise", controls.Source);
 
         // 2. Portable diagnostic coverage: OBFU103, OBFU104, OBFU105 (input/slider interactable + TwoWay), OBFU107, OBFU108.
         string diagSource = $$"""
             using ObFramework.Core.ViewBinding;
             using ObFramework.Plugins.UI;
             using ObFramework.Plugins.UI.Controls;
-            using {{native}};
-            namespace {{native}}
+            using {{controls.Native}};
+            namespace {{controls.Native}}
             {
-                public class {{node}} { }
-                public class {{input}} : {{node}} { public string Text { get; set; } public bool {{inputInteractable}} { get; set; } }
-                public class {{slider}} : {{node}} { public float Value { get; set; } public bool {{inputInteractable}} { get; set; } }
-                public class CustomWidget : {{node}} { public string Caption { get; set; } public string ReadOnly { get; } }
+                public class {{controls.Node}} { }
+                public class {{controls.Input}} : {{controls.Node}} { public string Text { get; set; } public bool {{inputInteractable}} { get; set; } }
+                public class {{controls.Slider}} : {{controls.Node}} { public float Value { get; set; } public bool {{inputInteractable}} { get; set; } }
+                public class CustomWidget : {{controls.Node}} { public string Caption { get; set; } public string ReadOnly { get; } }
             }
             public interface IShop { }
             public partial class Shop : AUIView
@@ -1136,7 +957,7 @@ public sealed class MultiTargetControlBindingTest
                 [RelayCommand] private void Adjust(float v) { }
             }
             [BindView(typeof(Shop), typeof(IShop))]
-            public partial class Window : {{node}}, IShop
+            public partial class Window : {{controls.Node}}, IShop
             {
                 [UIBindData(nameof(Shop.Title), Target = "Caption", Mode = UIBindMode.TwoWay)]
                 public CustomWidget CustomTwoWay;
@@ -1148,22 +969,21 @@ public sealed class MultiTargetControlBindingTest
                 public CustomWidget ReadOnlyTarget;
                 [UIBindData(nameof(Shop.Flag), Target = "{{inputInteractable}}")]
                 [UIBindCommand(nameof(Shop.SubmitCommand))]
-                public {{input}} InputConflict;
+                public {{controls.Input}} InputConflict;
                 [UIBindData(nameof(Shop.Flag), Target = "{{inputInteractable}}")]
                 [UIBindCommand(nameof(Shop.AdjustCommand))]
-                public {{slider}} SliderConflict;
+                public {{controls.Slider}} SliderConflict;
                 [UIBindData(nameof(Shop.Title), Target = "Text", Mode = UIBindMode.TwoWay)]
-                public {{input}} FirstInput;
+                public {{controls.Input}} FirstInput;
                 [UIBindData(nameof(Shop.Title), Target = "Text", Mode = UIBindMode.TwoWay)]
-                public {{input}} SecondInput;
+                public {{controls.Input}} SecondInput;
             }
             """;
 
-        var (_, diags) = CompilePortable(engine, diagSource, emit: false);
-        Assert.That(diags.Select(d => d.Id), Is.EqualTo(new[]
-        {
-            "OBFU103", "OBFU104", "OBFU107", "OBFU108", "OBFU105", "OBFU105", "OBFU105"
-        }), string.Join(Environment.NewLine, diags));
+        BindingTestHarness.AssertFieldErrors(engine, diagSource,
+            ("OBFU103", "CustomTwoWay"), ("OBFU104", "TypeMismatch"),
+            ("OBFU107", "EmptyTarget"), ("OBFU108", "ReadOnlyTarget"),
+            ("OBFU105", "InputConflict"), ("OBFU105", "SliderConflict"), ("OBFU105", "SecondInput"));
     }
 
     [Test]
@@ -1206,33 +1026,27 @@ public sealed class MultiTargetControlBindingTest
             }
             """;
 
-        var (_, diags) = CompilePortable("UnrealSharp", source, emit: false);
-        Assert.That(diags.Select(d => d.Id), Is.EqualTo(new[]
-        {
-            "OBFU103", "OBFU104", "OBFU104", "OBFU103"
-        }), string.Join(Environment.NewLine, diags));
+        BindingTestHarness.AssertFieldErrors("UnrealSharp", source,
+            ("OBFU103", "InvalidTwoWayState"), ("OBFU104", "InvalidOneWayBool"),
+            ("OBFU104", "InvalidFTextOneWay"), ("OBFU103", "InvalidFTextTwoWay"));
     }
 
     [TestCase("Godot", "Disabled")]
     [TestCase("UnrealSharp", "IsEnabled")]
     public void PortableDiagnosticsCatchDefaultExplicitConflictAndCommandInteractableConflict(string engine, string interactableTarget)
     {
-        bool godot = engine == "Godot";
-        string native = godot ? "Godot" : "UnrealSharp.UMG";
-        string node = godot ? "Node" : "UUserWidget";
-        string label = godot ? "Label" : "UTextBlock";
-        string button = godot ? "Button" : "UButton";
+        var controls = new PortableControls(engine);
 
         string source = $$"""
             using ObFramework.Core.ViewBinding;
             using ObFramework.Plugins.UI;
             using ObFramework.Plugins.UI.Controls;
-            using {{native}};
-            namespace {{native}}
+            using {{controls.Native}};
+            namespace {{controls.Native}}
             {
-                public class {{node}} { }
-                public class {{label}} { public string Text { get; set; } }
-                public class {{button}} { public bool {{interactableTarget}} { get; set; } }
+                public class {{controls.Node}} { }
+                public class {{controls.Label}} { public string Text { get; set; } }
+                public class {{controls.Button}} { public bool {{interactableTarget}} { get; set; } }
             }
             public interface IShop { }
             public partial class Shop : AUIView
@@ -1243,21 +1057,23 @@ public sealed class MultiTargetControlBindingTest
                 [RelayCommand] private void Buy() { }
             }
             [BindView(typeof(Shop), typeof(IShop))]
-            public partial class Window : {{node}}, IShop
+            public partial class Window : {{controls.Node}}, IShop
             {
                 [UIBindData(nameof(Shop.Title))]
                 [UIBindData(nameof(Shop.Other), Target = "Text")]
-                public {{label}} TitleLabel;
+                public {{controls.Label}} TitleLabel;
 
                 [UIBindData(nameof(Shop.Flag), Target = "{{interactableTarget}}")]
                 [UIBindCommand(nameof(Shop.BuyCommand))]
-                public {{button}} BuyButton;
+                public {{controls.Button}} BuyButton;
             }
             """;
 
-        var (_, diagnostics) = CompilePortable(engine, source, emit: false);
+        var diagnostics = BindingTestHarness.Generate(engine, source, emit: false).GeneratorDiagnostics;
         Assert.That(diagnostics.Select(d => d.Id), Is.EqualTo(new[] { "OBFU105", "OBFU105" }),
             string.Join(Environment.NewLine, diagnostics));
+        Assert.That(source[diagnostics[0].Location.SourceSpan.Start..], Does.StartWith("UIBindData(nameof(Shop.Other)"));
+        Assert.That(source[diagnostics[1].Location.SourceSpan.Start..], Does.StartWith("UIBindData(nameof(Shop.Flag)"));
         Assert.That(diagnostics[0].GetMessage(), Does.Contain("TitleLabel").And.Contain("Text"));
         Assert.That(diagnostics[1].GetMessage(), Does.Contain("BuyButton").And.Contain(interactableTarget));
     }
@@ -1266,13 +1082,11 @@ public sealed class MultiTargetControlBindingTest
     [TestCase("UnrealSharp")]
     public void PortableMissingBindViewStillReportedOnceForMultipleDataAttributes(string engine)
     {
-        bool godot = engine == "Godot";
-        string native = godot ? "Godot" : "UnrealSharp.UMG";
-        string node = godot ? "Node" : "UUserWidget";
+        var controls = new PortableControls(engine);
         string source = $$"""
             using ObFramework.Plugins.UI.Controls;
-            namespace {{native}} { public class {{node}} { } }
-            public partial class Window : {{native}}.{{node}}
+            namespace {{controls.Native}} { public class {{controls.Node}} { } }
+            public partial class Window : {{controls.Native}}.{{controls.Node}}
             {
                 [UIBindData("Title")]
                 [UIBindData("Tint", Target = "Color")]
@@ -1280,53 +1094,6 @@ public sealed class MultiTargetControlBindingTest
             }
             """;
 
-        var (_, diagnostics) = CompilePortable(engine, source, emit: false);
-        Assert.That(diagnostics.Select(d => d.Id), Is.EqualTo(new[] { "OBFU106" }));
-    }
-
-    private static (Assembly? Assembly, IReadOnlyList<Diagnostic> Diagnostics)
-        CompilePortable(string engine, string source, bool emit = true)
-    {
-        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9);
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Append(typeof(AUIView).Assembly.Location)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(path => MetadataReference.CreateFromFile(path));
-        var compilation = CSharpCompilation.Create(
-            $"MultiTarget_{engine}_{Guid.NewGuid():N}",
-            new[] { CSharpSyntaxTree.ParseText(source, parseOptions) },
-            references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        IIncrementalGenerator generator = engine == "Godot"
-            ? new ObFramework.Generator.Godot.ViewBindingGenerator()
-            : new ObFramework.Generator.UnrealSharp.ViewBindingGenerator();
-        CSharpGeneratorDriver.Create(
-                new ISourceGenerator[] { generator.AsSourceGenerator(), new CdeGenerator().AsSourceGenerator() },
-                parseOptions: parseOptions)
-            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
-
-        if (!emit)
-            return (null, diagnostics);
-
-        using var stream = new MemoryStream();
-        var emitResult = output.Emit(stream);
-        Assert.That(emitResult.Success, Is.True,
-            string.Join(Environment.NewLine, emitResult.Diagnostics));
-        return (Assembly.Load(stream.ToArray()), diagnostics);
-    }
-
-    private static void InvokeRun(Assembly? assembly, string typeName)
-    {
-        Assert.That(assembly, Is.Not.Null);
-        var method = assembly!.GetType(typeName)!.GetMethod("Run", BindingFlags.Public | BindingFlags.Static)!;
-        try
-        {
-            method.Invoke(null, null);
-        }
-        catch (TargetInvocationException ex) when (ex.InnerException != null)
-        {
-            ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
-        }
+        BindingTestHarness.AssertError(engine, source, "OBFU106", "UIBindData(\"Title\")");
     }
 }

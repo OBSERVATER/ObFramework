@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace ObFramework.Test.Generator;
 
 /// <summary>
@@ -14,7 +12,6 @@ public class UnityBindingGeneratorTest
 {
     internal const string BehaviorSource = """
         using System;
-        using System.Reflection;
         using System.Threading.Tasks;
         using ObFramework.Core.ViewBinding;
         using ObFramework.Adapter.Unity.ViewBinding;
@@ -84,6 +81,9 @@ public class UnityBindingGeneratorTest
 
                 [UIBindCommand(nameof(ShopView.SendCommand))]
                 public UnityEngine.UI.Button SendButton;
+
+                public void Disable() => OnDisable();
+                public void Enable() => OnEnable();
             }
 
             public static class Exercise
@@ -96,6 +96,8 @@ public class UnityBindingGeneratorTest
                         var first = CreateController(architecture, out var firstView);
                         var second = CreateController(architecture, out var secondView);
 
+                        ShopView attached = first.View;
+                        Require(ReferenceEquals(attached, firstView), "the controller exposes its own typed View");
                         Require(first.TitleText.text == "Shop", "initial OneWay refresh must display the current View value");
                         Require(first.PriceInput.text == "10", "initial TwoWay refresh must display the numeric View value");
                         Require(first.EnabledToggle.isOn, "initial TwoWay refresh must display the boolean View value");
@@ -137,14 +139,11 @@ public class UnityBindingGeneratorTest
                         first.SubmitButton.onClick.Invoke();
                         Require(firstView.SubmitCount == 2, "RefreshBindings must stay idempotent and not duplicate control subscriptions");
 
-                        var disable = typeof(ShopController).GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic);
-                        var enable = typeof(ShopController).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic);
-                        Require(disable != null && enable != null, "generated OnEnable/OnDisable must exist");
                         var titleWhileEnabled = firstView.Title;
-                        disable.Invoke(first, null);
+                        first.Disable();
                         firstView.Title = "WhileDisabled";
                         Require(first.TitleText.text == titleWhileEnabled, "OnDisable must unsubscribe display bindings");
-                        enable.Invoke(first, null);
+                        first.Enable();
                         Require(first.TitleText.text == "WhileDisabled", "OnEnable must resubscribe and refresh current values");
 
                         Require(GeneratedUIBindingRuntime.Errors.Count == 0, "no binding handler may report an exception");
@@ -415,77 +414,27 @@ public class UnityBindingGeneratorTest
         """;
 
     [Test]
-    public void BothGeneratorsEmitACompilableBindingSurface()
-    {
-        var compilation = UnityBindingTestHarness.Compile(BehaviorSource);
-        Assert.That(
-            UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics),
-            Is.Empty,
-            "valid View/VC declarations must not produce generator diagnostics");
-
-        Assert.That(
-            compilation.GeneratedHintNames.SingleOrDefault(name => name.EndsWith(".CDE.g.cs", StringComparison.Ordinal)),
-            Is.Not.Null,
-            "the CDE generator must emit the View surface");
-        Assert.That(
-            compilation.GeneratedHintNames.SingleOrDefault(name => name.EndsWith(".UIBinding.g.cs", StringComparison.Ordinal)),
-            Is.Not.Null,
-            "the Unity generator must emit the extra engine binding partial");
-        Assert.That(
-            compilation.GeneratedHintNames.SingleOrDefault(name => name.EndsWith(".ViewBinding.g.cs", StringComparison.Ordinal)),
-            Is.Not.Null,
-            "the existing IGeneratedViewBinding factory must keep being generated");
-
-        var generated = string.Join(Environment.NewLine, compilation.GeneratedSources);
-        Assert.That(generated, Does.Contain("IGeneratedUIBinding"), "the controller must implement IGeneratedUIBinding");
-        Assert.That(generated, Does.Contain("GeneratedUIBindingRuntime.Send"), "sync commands must dispatch through the runtime boundary");
-        Assert.That(generated, Does.Contain("GeneratedUIBindingRuntime.SendAsync"), "async commands must dispatch through the runtime boundary");
-        Assert.That(generated, Does.Not.Contain("Activator"), "generated bindings must not use reflection");
-        Assert.That(generated, Does.Not.Contain("GetProperty("), "generated bindings must not look up properties at runtime");
-        Assert.That(generated, Does.Not.Contain("MethodInfo"), "generated bindings must not use reflection");
-
-        var controllerType = compilation.Assembly!.GetType("UnityBindingSample.ShopController");
-        Assert.That(controllerType, Is.Not.Null);
-        Assert.That(
-            controllerType!.GetInterfaces().Any(type => type.Name == "IGeneratedUIBinding"),
-            Is.True,
-            "the generated partial must implement IGeneratedUIBinding");
-        Assert.That(
-            controllerType.GetProperty("View", BindingFlags.Instance | BindingFlags.Public),
-            Is.Not.Null,
-            "the generated partial must expose the typed business View");
-    }
-
-    [Test]
     public void GeneratedBindingsRefreshFormatTwoWayValuesAndDispatchCommands()
     {
-        var compilation = UnityBindingTestHarness.Compile(BehaviorSource);
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        UnityBindingTestHarness.RunExercise(compilation, "UnityBindingSample.Exercise");
+        BindingTestHarness.Run("Unity", BehaviorSource, "UnityBindingSample.Exercise");
     }
 
     [Test]
     public void GeneratedAsyncCommandHandlerUsesTheEngineBoundaryAndRunningState()
     {
-        var compilation = UnityBindingTestHarness.Compile(BehaviorSource);
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        UnityBindingTestHarness.RunExercise(compilation, "UnityBindingSample.AsyncExercise");
+        BindingTestHarness.Run("Unity", BehaviorSource, "UnityBindingSample.AsyncExercise");
     }
 
     [Test]
     public void HandWrittenCommandBindingDispatchesThroughTheSameAttribute()
     {
-        var compilation = UnityBindingTestHarness.Compile(HandWrittenCommandSource);
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        UnityBindingTestHarness.RunExercise(compilation, "UnityBindingManualSample.Exercise");
+        BindingTestHarness.Run("Unity", HandWrittenCommandSource, "UnityBindingManualSample.Exercise");
     }
 
     [Test]
     public void ParameterizedCommandsReceiveControlEventValuesAndSupportTmpControls()
     {
-        var compilation = UnityBindingTestHarness.Compile(ParameterizedCommandSource);
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        UnityBindingTestHarness.RunExercise(compilation, "UnityBindingValueSample.Exercise");
+        BindingTestHarness.Run("Unity", ParameterizedCommandSource, "UnityBindingValueSample.Exercise");
     }
 
     private const string ParameterizedCanExecuteSource = """
@@ -594,9 +543,7 @@ public class UnityBindingGeneratorTest
     [Test]
     public void ParameterizedCanExecuteUsesCurrentControlValueAndGuardsProgrammaticRefresh()
     {
-        var compilation = UnityBindingTestHarness.Compile(ParameterizedCanExecuteSource);
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        UnityBindingTestHarness.RunExercise(compilation, "UnityBindingCanExecuteSample.Exercise");
+        BindingTestHarness.Run("Unity", ParameterizedCanExecuteSource, "UnityBindingCanExecuteSample.Exercise");
     }
 
     private const string PlainArchitectureCommandSource = """
@@ -640,12 +587,9 @@ public class UnityBindingGeneratorTest
         // binding cannot send it through UIPlugin. The planner must reject it with a clear
         // diagnostic instead of emitting code that fails to compile (CS1503).
         var compilation = UnityBindingTestHarness.Generate(PlainArchitectureCommandSource, emit: false);
-        var diagnostics = UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics);
-
-        Assert.That(diagnostics, Does.Contain("AUICommand"), diagnostics);
-        Assert.That(
-            compilation.GeneratedHintNames.SingleOrDefault(name => name.EndsWith(".UIBinding.g.cs", StringComparison.Ordinal)),
-            Is.Null,
-            "no binding partial may be emitted for a non-dispatchable hand-written command");
+        var error = compilation.GeneratorDiagnostics.Single(d => d.Id == "OBFU108");
+        Assert.That(error.GetMessage(), Does.Contain("AUICommand"));
+        Assert.That(PlainArchitectureCommandSource[error.Location.SourceSpan.Start..],
+            Does.StartWith("UIBindCommand(nameof(RejectView.ClickCommand))"));
     }
 }

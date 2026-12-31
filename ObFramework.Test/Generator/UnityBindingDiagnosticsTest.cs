@@ -1,5 +1,3 @@
-using Microsoft.CodeAnalysis;
-
 namespace ObFramework.Test.Generator;
 
 /// <summary>
@@ -82,30 +80,20 @@ public class UnityBindingDiagnosticsTest
     [TestCase("[UIBindCommand(\"Submit\")] public UnityEngine.UI.Button Button;", "OBFU107")]
     public void InvalidBindingsReportOneErrorDiagnostic(string fields, string expectedId)
     {
-        var diagnostics = RunWithFields(fields);
-        Assert.That(
-            diagnostics.Select(diagnostic => diagnostic.Id),
-            Is.EqualTo(new[] { expectedId }),
-            "diagnostics: " + string.Join(", ", diagnostics));
-        Assert.That(diagnostics.Single().Severity, Is.EqualTo(DiagnosticSeverity.Error));
+        var source = BindingSurfaceSource.Replace("__FIELDS__", fields);
+        BindingTestHarness.AssertError("Unity", source, expectedId, fields[1..fields.IndexOf(']')]);
     }
 
     [Test]
     public void BindingFieldsWithoutBindViewReportObfu106()
     {
-        var compilation = UnityBindingTestHarness.Generate(OrphanControllerSource, emit: false);
-        Assert.That(
-            compilation.GeneratorDiagnostics.Select(diagnostic => diagnostic.Id),
-            Is.EqualTo(new[] { "OBFU106" }));
+        BindingTestHarness.AssertError("Unity", OrphanControllerSource, "OBFU106", "UIBindData(");
     }
 
     [Test]
     public void BusinessViewThatDoesNotDeriveFromAuiViewReportsObfu108()
     {
-        var compilation = UnityBindingTestHarness.Generate(PlainViewControllerSource, emit: false);
-        Assert.That(
-            compilation.GeneratorDiagnostics.Select(diagnostic => diagnostic.Id),
-            Is.EqualTo(new[] { "OBFU108" }));
+        BindingTestHarness.AssertError("Unity", PlainViewControllerSource, "OBFU108", "Text;");
     }
 
     [Test]
@@ -121,18 +109,6 @@ public class UnityBindingDiagnosticsTest
                 [UIBindCommand(nameof(TestView.SubmitCommand))]
                 public UnityEngine.UI.Button SubmitButton;
             """;
-        var compilation = UnityBindingTestHarness.Generate(BindingSurfaceSource.Replace("__FIELDS__", fields));
-        Assert.That(
-            UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics),
-            Is.Empty,
-            "a valid binding declaration must be accepted");
-        Assert.That(compilation.EmitResult!.Success, Is.True,
-            UnityBindingTestHarness.FormatDiagnostics(compilation.EmitResult.Diagnostics));
-    }
-
-    private static IReadOnlyList<Diagnostic> RunWithFields(string fields)
-    {
-        var source = BindingSurfaceSource.Replace("__FIELDS__", fields);
-        return UnityBindingTestHarness.Generate(source, emit: false).GeneratorDiagnostics;
+        UnityBindingTestHarness.Compile(BindingSurfaceSource.Replace("__FIELDS__", fields));
     }
 }

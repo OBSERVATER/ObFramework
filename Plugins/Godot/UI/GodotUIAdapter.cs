@@ -52,7 +52,11 @@ namespace ObFramework.Plugins.Godot.UI
         void IViewPresentation.Attach(Node node, IController view)
         {
             if (node is IGeneratedUIBinding binding && view is AUIView uiView)
+            {
+                UIComponentGroup.AttachEngine(binding, uiView);
                 binding.Attach(uiView);
+                if (node is IUIComponent host) host.Components.SetContext(uiView);
+            }
         }
 
         void IViewPresentation.Ready(Node node, IController view)
@@ -75,8 +79,11 @@ namespace ObFramework.Plugins.Godot.UI
 
         void IViewPresentation.Detach(Node node)
         {
+            // Failed automatic attachment must leave any parent-owned tree intact.
+            var binding = node as IGeneratedUIBinding;
+            if (binding != null && !UIComponentGroup.DetachEngine(binding)) return;
             try { if (node is IUIComponent host && node is not IUIWindow) host.Components.Dispose(); }
-            finally { (node as IGeneratedUIBinding)?.Detach(); }
+            finally { binding?.Detach(); }
         }
 
         public void Register<TView, TWindow>(string resourceKey)

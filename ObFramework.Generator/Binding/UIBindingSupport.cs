@@ -516,7 +516,8 @@ namespace ObFramework.Generator.Binding
         public ITypeSymbol TargetType = null!;
         public bool Parsed;
         public string Expression = string.Empty;
-        public string? ParseStatement;
+        public string? ParseDeclaration;
+        public string? ParseCondition;
 
         public string TargetTypeExpression => TargetType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
@@ -576,7 +577,8 @@ namespace ObFramework.Generator.Binding
                 TargetType = target,
                 Parsed = true,
                 Expression = "__converted",
-                ParseStatement = "if (!" + parserType + ".TryParse(__value, out var __converted)) return;",
+                ParseDeclaration = target.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + " __converted;",
+                ParseCondition = "!" + parserType + ".TryParse(__value, out __converted)",
             };
     }
 
@@ -597,6 +599,7 @@ namespace ObFramework.Generator.Binding
         public bool IsBindable;
         public string? BindableInterfaceExpression;
         public string? FormatLiteral;
+        public DisplayTransformPlan Transform = new DisplayTransformPlan();
         public ValueSourceKind Source;
         public ValueConversion? WriteConversion;
         public string RefreshMethod = string.Empty;
@@ -908,6 +911,16 @@ namespace ObFramework.Generator.Binding
             }
 
             var twoWay = mode == TwoWayMode;
+            if (!UIBindingTransforms.TryReadOptions(attribute, controller, field, diagnostics, location, out var options))
+                return null;
+
+            if (options.HasConvertBack && !twoWay)
+            {
+                Add(diagnostics, UIBindingDiagnostics.InvalidArgument, location,
+                    $"[UIBindData] ConvertBack on '{controller.Name}.{field.Name}' is only valid when Mode = UIBindMode.TwoWay.");
+                return null;
+            }
+
             if (twoWay && !property.Writable)
             {
                 var message = property.IsBindable
@@ -917,58 +930,137 @@ namespace ObFramework.Generator.Binding
                 return null;
             }
 
+            var hasBoolMap = options.HasTrueValue || options.HasFalseValue;
+            var hasEnumMap = options.HasMap;
+            var hasDisplayTransform = UIBindingTransforms.HasAnyDisplayTransform(options);
+
             ValueConversion? writeConversion = null;
             var source = hasExplicitTarget && !twoWay ? ValueSourceKind.None : SourceFor(control);
             if (twoWay)
             {
-                writeConversion = ValueConversion.Create(source, property.Type);
-                if (writeConversion == null)
+                if (options.HasConvertBack)
                 {
-                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                        $"TwoWay binding target '{model.View.Name}.{propertyName}' of type '{property.Type}' cannot be written from '{Describe(control)}' value '{Describe(source)}'.");
+                    var controlValueType = compilation.GetSpecialType(source switch
+                    {
+                        ValueSourceKind.String => SpecialType.System_String,
+                        ValueSourceKind.Bool => SpecialType.System_Boolean,
+                        ValueSourceKind.Float => SpecialType.System_Single,
+                        _ => SpecialType.System_Object,
+                    });
+                    if (!UIBindingTransforms.TryBuildReverseConverter(compilation, controller, field, model.View,
+                            propertyName!, controlValueType, property.Type, options, diagnostics, location, out writeConversion))
+                    {
+                        return null;
+                    }
+                }
+                else if (hasBoolMap || hasEnumMap || options.HasConverter)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.UnsupportedMode, location,
+                        $"TwoWay binding on '{controller.Name}.{field.Name}' uses a one-way display transform without ConvertBack; use UIBindMode.OneWay or specify ConvertBack.");
                     return null;
+                }
+                else if (options.Invert)
+                {
+                    if (source != ValueSourceKind.Bool || property.Type.SpecialType != SpecialType.System_Boolean)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                            $"TwoWay binding with Invert on '{controller.Name}.{field.Name}' requires a bool Toggle and bool property '{model.View.Name}.{propertyName}'.");
+                        return null;
+                    }
+                    writeConversion = new ValueConversion { TargetType = property.Type, Expression = "!__value" };
+                }
+                else
+                {
+                    writeConversion = ValueConversion.Create(source, property.Type);
+                    if (writeConversion == null)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                            $"TwoWay binding target '{model.View.Name}.{propertyName}' of type '{property.Type}' cannot be written from '{Describe(control)}' value '{Describe(source)}'.");
+                        return null;
+                    }
                 }
             }
 
-            var format = ReadFormat(attribute);
+            var format = options.HasFormat ? options.Format : null;
+            DisplayTransformPlan transform;
             if (!hasExplicitTarget)
             {
-                if (control == ControlKind.Toggle && property.Type.SpecialType != SpecialType.System_Boolean)
+                var effectiveTargetType = control switch
                 {
-                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                        $"Toggle binding target '{model.View.Name}.{propertyName}' must be bool, but is '{property.Type}'.");
-                    return null;
-                }
+                    ControlKind.Toggle => compilation.GetSpecialType(SpecialType.System_Boolean),
+                    ControlKind.Slider => compilation.GetSpecialType(SpecialType.System_Single),
+                    _ => compilation.GetSpecialType(SpecialType.System_String),
+                };
 
-                if (control == ControlKind.Slider && property.Type.SpecialType != SpecialType.System_Single &&
-                    property.Type.SpecialType != SpecialType.System_Int32 && property.Type.SpecialType != SpecialType.System_Double &&
-                    property.Type.SpecialType != SpecialType.System_Int64)
+                if (hasDisplayTransform)
                 {
-                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                        $"Slider binding target '{model.View.Name}.{propertyName}' must be float or int, but is '{property.Type}'.");
-                    return null;
+                    if (!UIBindingTransforms.TryBuildDisplayTransform(compilation, controller, model.View, field,
+                            propertyName!, property.Type, effectiveTargetType, hasExplicitTarget: false, control,
+                            options, diagnostics, location, out transform))
+                    {
+                        return null;
+                    }
+                }
+                else
+                {
+                    transform = new DisplayTransformPlan();
+                    if (control == ControlKind.Toggle && property.Type.SpecialType != SpecialType.System_Boolean)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                            $"Toggle binding target '{model.View.Name}.{propertyName}' must be bool, but is '{property.Type}'.");
+                        return null;
+                    }
+
+                    if (control == ControlKind.Slider && property.Type.SpecialType != SpecialType.System_Single &&
+                        property.Type.SpecialType != SpecialType.System_Int32 && property.Type.SpecialType != SpecialType.System_Double &&
+                        property.Type.SpecialType != SpecialType.System_Int64)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                            $"Slider binding target '{model.View.Name}.{propertyName}' must be float or int, but is '{property.Type}'.");
+                        return null;
+                    }
+
+                    if (format != null && (control == ControlKind.Toggle || control == ControlKind.Slider))
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                            $"Binding target on '{controller.Name}.{field.Name}' of type '{effectiveTargetType}' cannot accept formatted string from '{model.View.Name}.{propertyName}'.");
+                        return null;
+                    }
                 }
             }
             else
             {
                 var targetType = targetMember!.Type;
-                var effectiveSourceType = format != null
-                    ? compilation.GetSpecialType(SpecialType.System_String)
-                    : property.Type;
-                if (effectiveSourceType.TypeKind == TypeKind.Error || targetType.TypeKind == TypeKind.Error)
+                if (hasDisplayTransform)
                 {
-                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                        $"Binding target '{field.Type.Name}.{targetMember.Name}' of type '{targetType}' on '{controller.Name}.{field.Name}' cannot accept '{effectiveSourceType}' from '{model.View.Name}.{propertyName}'.");
-                    return null;
+                    if (!UIBindingTransforms.TryBuildDisplayTransform(compilation, controller, model.View, field,
+                            propertyName!, property.Type, targetType, hasExplicitTarget: true, control,
+                            options, diagnostics, location, out transform))
+                    {
+                        return null;
+                    }
                 }
-
-                var conversion = compilation.ClassifyConversion(effectiveSourceType, targetType);
-                if (!conversion.Exists || !conversion.IsImplicit)
+                else
                 {
-                    var sourceDesc = format != null ? "formatted string" : $"type '{property.Type}'";
-                    Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                        $"Binding target '{field.Type.Name}.{targetMember.Name}' of type '{targetType}' on '{controller.Name}.{field.Name}' cannot accept {sourceDesc} from '{model.View.Name}.{propertyName}'.");
-                    return null;
+                    transform = new DisplayTransformPlan();
+                    var effectiveSourceType = format != null
+                        ? compilation.GetSpecialType(SpecialType.System_String)
+                        : property.Type;
+                    if (effectiveSourceType.TypeKind == TypeKind.Error || targetType.TypeKind == TypeKind.Error)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                            $"Binding target '{field.Type.Name}.{targetMember.Name}' of type '{targetType}' on '{controller.Name}.{field.Name}' cannot accept '{effectiveSourceType}' from '{model.View.Name}.{propertyName}'.");
+                        return null;
+                    }
+
+                    var conversion = compilation.ClassifyConversion(effectiveSourceType, targetType);
+                    if (!conversion.Exists || !conversion.IsImplicit)
+                    {
+                        var sourceDesc = format != null ? "formatted string" : $"type '{property.Type}'";
+                        Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
+                            $"Binding target '{field.Type.Name}.{targetMember.Name}' of type '{targetType}' on '{controller.Name}.{field.Name}' cannot accept {sourceDesc} from '{model.View.Name}.{propertyName}'.");
+                        return null;
+                    }
                 }
             }
 
@@ -990,6 +1082,7 @@ namespace ObFramework.Generator.Binding
                 IsBindable = isBindable,
                 BindableInterfaceExpression = isBindable ? Qualified(property.BindableInterfaceType!) : null,
                 FormatLiteral = format == null ? null : SymbolDisplay.FormatLiteral(format, quote: true),
+                Transform = transform,
                 Source = source,
                 WriteConversion = writeConversion,
                 RefreshMethod = "__RefreshData" + memberName,
@@ -1419,16 +1512,6 @@ namespace ObFramework.Generator.Binding
                 mode = raw;
             }
             return true;
-        }
-
-        private static string? ReadFormat(AttributeData attribute)
-        {
-            foreach (var named in attribute.NamedArguments)
-            {
-                if (named.Key == "Format")
-                    return named.Value.Value as string;
-            }
-            return null;
         }
 
         private static bool SupportsEqualityComparer(ITypeSymbol type) =>

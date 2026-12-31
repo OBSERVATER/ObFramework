@@ -184,7 +184,9 @@ namespace ObFramework.Generator.Binding
                     sb.Append(Indent3).AppendLine("}");
                     break;
                 case ControlKind.Toggle:
-                    var toggleValue = binding.IsBindable ? "__source != null && __source.Value" : access;
+                    var toggleValue = binding.Transform.UsesRawVariable
+                        ? access
+                        : binding.IsBindable ? "__source != null && __source.Value" : access;
                     sb.Append(Indent3).Append("var __value = ").Append(toggleValue).AppendLine(";");
                     sb.Append(Indent3).Append("if (").Append(field).AppendLine(".isOn != __value)");
                     sb.Append(Indent3).AppendLine("{");
@@ -200,10 +202,14 @@ namespace ObFramework.Generator.Binding
                     sb.Append(Indent3).AppendLine("}");
                     break;
                 case ControlKind.Slider:
-                    var sliderCast = binding.PropertyType.SpecialType == SpecialType.System_Single
-                        ? access
-                        : "(float)" + access;
-                    var sliderValue = binding.IsBindable ? "__source == null ? 0f : " + sliderCast : sliderCast;
+                    var sliderValue = access;
+                    if (!binding.Transform.UsesRawVariable)
+                    {
+                        if (binding.PropertyType.SpecialType != SpecialType.System_Single)
+                            sliderValue = "(float)" + sliderValue;
+                        if (binding.IsBindable)
+                            sliderValue = "__source == null ? 0f : " + sliderValue;
+                    }
                     sb.Append(Indent3).Append("var __value = ").Append(sliderValue).AppendLine(";");
                     sb.Append(Indent3).Append("if (").Append(field).AppendLine(".value != __value)");
                     sb.Append(Indent3).AppendLine("{");

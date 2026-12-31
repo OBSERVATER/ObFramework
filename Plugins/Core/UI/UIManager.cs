@@ -161,6 +161,7 @@ namespace ObFramework.Plugins.UI
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    (instance.Window as IUIComponent)?.Components.SetContext(instance.View);
                     instance.View.InitView(data);
                     AddActive(key);
                     added = true;

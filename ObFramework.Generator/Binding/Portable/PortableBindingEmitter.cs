@@ -85,14 +85,16 @@ namespace ObFramework.Generator.Binding
 
         private static void EmitSetValue(StringBuilder sb, DataBindingPlan binding, string field, string access, string display)
         {
-            var value = binding.Source switch
-            {
-                ValueSourceKind.Bool => binding.IsBindable ? "(__source != null && __source.Value)" : access,
-                ValueSourceKind.Float => binding.IsBindable
-                    ? "(__source == null ? 0f : (float)__source.Value)"
-                    : "(float)" + access,
-                _ => binding.IsBindable ? display : display + " ?? string.Empty",
-            };
+            var value = binding.Transform.UsesRawVariable
+                ? access
+                : binding.Source switch
+                {
+                    ValueSourceKind.Bool => binding.IsBindable ? "(__source != null && __source.Value)" : access,
+                    ValueSourceKind.Float => binding.IsBindable
+                        ? "(__source == null ? 0f : (float)__source.Value)"
+                        : "(float)" + access,
+                    _ => binding.IsBindable ? display : display + " ?? string.Empty",
+                };
             sb.Append(Indent3).AppendLine("__uiUpdating++;");
             sb.Append(Indent3).Append("try { ").Append(Runtime).Append(".SetValue(")
                 .Append(field).Append(", ").Append(value).AppendLine("); }");

@@ -1,11 +1,3 @@
-using System.Reflection;
-using System.Runtime.ExceptionServices;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using ObFramework.Core;
-using ObFramework.Generator.Integrated.CDE;
-using ObFramework.Plugins.UI;
-
 namespace ObFramework.Test.Generator;
 
 /// <summary>
@@ -475,27 +467,14 @@ public sealed class BindablePropertyBindingTest
             }
             """;
 
-        var compilation = UnityBindingTestHarness.Compile(source + Environment.NewLine + SharedTrackingSource.Substring(SharedTrackingSource.IndexOf("namespace ", StringComparison.Ordinal)));
-        Assert.That(UnityBindingTestHarness.FormatDiagnostics(compilation.GeneratorDiagnostics), Is.Empty);
-        var generated = string.Join(Environment.NewLine, compilation.GeneratedSources);
-        Assert.That(generated, Does.Not.Contain("Activator"));
-        Assert.That(generated, Does.Not.Contain("GetProperty("));
-        Assert.That(generated, Does.Not.Contain("MethodInfo"));
-        UnityBindingTestHarness.RunExercise(compilation, "BindableBindingSample.Exercise");
+        BindingTestHarness.Run("Unity", source, "BindableBindingSample.Exercise", SharedTrackingSource);
     }
 
     [TestCase("Godot")]
     [TestCase("UnrealSharp")]
     public void PortableEnginesVerifyEchoFreeWritebackRebindAndRepeatedReopen(string engine)
     {
-        bool godot = engine == "Godot";
-        string native = godot ? "Godot" : "UnrealSharp.UMG";
-        string node = godot ? "Node" : "UUserWidget";
-        string label = godot ? "Label" : "UTextBlock";
-        string input = godot ? "LineEdit" : "UEditableTextBox";
-        string toggle = godot ? "CheckBox" : "UCheckBox";
-        string slider = godot ? "Slider" : "USlider";
-        string runtime = godot ? "ObFramework.Plugins.Godot.UI" : "ObFramework.Plugins.UnrealSharp.UI";
+        var controls = new PortableControls(engine);
 
         string source = $$"""
             using System;
@@ -504,69 +483,7 @@ public sealed class BindablePropertyBindingTest
             using ObFramework.Core.ViewBinding;
             using ObFramework.Plugins.UI;
             using ObFramework.Plugins.UI.Controls;
-            using {{native}};
-
-            namespace {{native}}
-            {
-                public class {{node}} { }
-                public class {{label}}
-                {
-                    public string Text = "";
-                    public int SetCalls;
-                }
-                public class {{input}}
-                {
-                    public string Text = "";
-                    public int SetCalls;
-                    public event Action<string> TextChanged;
-                    public void SimulateInput(string value) { Text = value; TextChanged?.Invoke(value); }
-                }
-                public class {{toggle}}
-                {
-                    public bool Value;
-                    public int SetCalls;
-                    public event Action<bool> Toggled;
-                    public void SimulateToggle(bool value) { Value = value; Toggled?.Invoke(value); }
-                }
-                public class {{slider}}
-                {
-                    public float Value;
-                    public int SetCalls;
-                    public event Action<float> ValueChanged;
-                    public void SimulateDrag(float value) { Value = value; ValueChanged?.Invoke(value); }
-                }
-            }
-
-            namespace {{runtime}}
-            {
-                public static class GeneratedUIBindingRuntime
-                {
-                    public static bool IsValid(object control) => control != null;
-                    public static Action BindChange({{input}} control, Action<string> callback)
-                    {
-                        control.TextChanged += callback;
-                        return () => control.TextChanged -= callback;
-                    }
-                    public static Action BindChange({{toggle}} control, Action<bool> callback)
-                    {
-                        control.Toggled += callback;
-                        return () => control.Toggled -= callback;
-                    }
-                    public static Action BindChange({{slider}} control, Action<float> callback)
-                    {
-                        control.ValueChanged += callback;
-                        return () => control.ValueChanged -= callback;
-                    }
-                    // Unconditionally increments SetCalls so tests prove zero echo calls even on equal values.
-                    public static void SetValue({{label}} control, string value) { control.SetCalls++; control.Text = value; }
-                    public static void SetValue({{input}} control, string value) { control.SetCalls++; control.Text = value; }
-                    public static void SetValue({{toggle}} control, bool value) { control.SetCalls++; control.Value = value; }
-                    public static void SetValue({{slider}} control, float value) { control.SetCalls++; control.Value = value; }
-                    public static bool GetValue({{toggle}} control) => control.Value;
-                    public static float GetValue({{slider}} control) => control.Value;
-                    public static void Report(Exception error) => throw error;
-                }
-            }
+            using {{controls.Native}};
 
             namespace BindableBindingSample
             {
@@ -599,16 +516,16 @@ public sealed class BindablePropertyBindingTest
                 }
 
                 [BindView(typeof(PortableView), typeof(IPortableWindow))]
-                public partial class PortableWindow : {{node}}, IPortableWindow
+                public partial class PortableWindow : {{controls.Node}}, IPortableWindow
                 {
-                    [UIBindData(nameof(PortableView.Title))] public {{label}} TitleLabel = new();
-                    [UIBindData(nameof(PortableView.Name))] public {{label}} NameEchoLabel = new();
-                    [UIBindData(nameof(PortableView.Name), Mode = UIBindMode.TwoWay)] public {{input}} NameInput = new();
-                    [UIBindData(nameof(PortableView.Count), Mode = UIBindMode.TwoWay)] public {{input}} CountInput = new();
-                    [UIBindData(nameof(PortableView.Flag), Mode = UIBindMode.TwoWay)] public {{toggle}} FlagToggle = new();
-                    [UIBindData(nameof(PortableView.Volume), Mode = UIBindMode.TwoWay)] public {{slider}} VolumeSlider = new();
-                    [UIBindData(nameof(PortableView.ExplicitField), Mode = UIBindMode.TwoWay)] public {{input}} ExplicitInput = new();
-                    [UIBindData(nameof(PortableView.NullableSource), Mode = UIBindMode.TwoWay)] public {{input}} NullableInput = new();
+                    [UIBindData(nameof(PortableView.Title))] public {{controls.Label}} TitleLabel = new();
+                    [UIBindData(nameof(PortableView.Name))] public {{controls.Label}} NameEchoLabel = new();
+                    [UIBindData(nameof(PortableView.Name), Mode = UIBindMode.TwoWay)] public {{controls.Input}} NameInput = new();
+                    [UIBindData(nameof(PortableView.Count), Mode = UIBindMode.TwoWay)] public {{controls.Input}} CountInput = new();
+                    [UIBindData(nameof(PortableView.Flag), Mode = UIBindMode.TwoWay)] public {{controls.Toggle}} FlagToggle = new();
+                    [UIBindData(nameof(PortableView.Volume), Mode = UIBindMode.TwoWay)] public {{controls.Slider}} VolumeSlider = new();
+                    [UIBindData(nameof(PortableView.ExplicitField), Mode = UIBindMode.TwoWay)] public {{controls.Input}} ExplicitInput = new();
+                    [UIBindData(nameof(PortableView.NullableSource), Mode = UIBindMode.TwoWay)] public {{controls.Input}} NullableInput = new();
                 }
 
                 public static class Exercise
@@ -786,50 +703,7 @@ public sealed class BindablePropertyBindingTest
             }
             """;
 
-        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9);
-        var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Append(typeof(IArchitecture).Assembly.Location)
-            .Append(typeof(AUIView).Assembly.Location)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
-            .ToArray();
-
-        var compilation = CSharpCompilation.Create(
-            $"BindablePortable_{engine}_{Guid.NewGuid():N}",
-            new[]
-            {
-                CSharpSyntaxTree.ParseText(SharedTrackingSource, parseOptions),
-                CSharpSyntaxTree.ParseText(source, parseOptions),
-            },
-            refs,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-        IIncrementalGenerator generator = godot
-            ? new ObFramework.Generator.Godot.ViewBindingGenerator()
-            : new ObFramework.Generator.UnrealSharp.ViewBindingGenerator();
-        var driver = CSharpGeneratorDriver.Create(
-                new ISourceGenerator[] { generator.AsSourceGenerator(), new CdeGenerator().AsSourceGenerator() },
-                parseOptions: parseOptions)
-            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
-
-        Assert.That(diagnostics, Is.Empty, string.Join(Environment.NewLine, diagnostics));
-        var generatedText = string.Join(Environment.NewLine,
-            driver.GetRunResult().Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
-        Assert.That(generatedText, Does.Not.Contain("Activator"));
-        Assert.That(generatedText, Does.Not.Contain("GetProperty("));
-        Assert.That(generatedText, Does.Not.Contain("MethodInfo"));
-
-        using var stream = new MemoryStream();
-        var emit = output.Emit(stream);
-        Assert.That(emit.Success, Is.True, string.Join(Environment.NewLine, emit.Diagnostics) + Environment.NewLine + generatedText);
-
-        var run = Assembly.Load(stream.ToArray()).GetType("BindableBindingSample.Exercise")!.GetMethod("Run")!;
-        try { run.Invoke(null, null); }
-        catch (TargetInvocationException ex) when (ex.InnerException != null)
-        {
-            ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
-        }
+        BindingTestHarness.Run(engine, source, "BindableBindingSample.Exercise", SharedTrackingSource, controls.Source);
     }
 
     [TestCase("[UIBindData(nameof(DiagView.ReadonlyText), Mode = UIBindMode.TwoWay)] public UnityEngine.UI.InputField Input;", "OBFU108")]
@@ -887,30 +761,25 @@ public sealed class BindablePropertyBindingTest
             }
             """;
 
-        var result = UnityBindingTestHarness.Generate(source, emit: false);
-        Assert.That(result.GeneratorDiagnostics.Select(d => d.Id), Is.EqualTo(new[] { expectedId }),
-            UnityBindingTestHarness.FormatDiagnostics(result.GeneratorDiagnostics));
-        Assert.That(result.GeneratorDiagnostics.Single().Severity, Is.EqualTo(DiagnosticSeverity.Error));
+        var error = BindingTestHarness.AssertError("Unity", source, expectedId, "UIBindData(");
+        Assert.That(error.Location.SourceSpan.Start, Is.EqualTo(source.LastIndexOf("UIBindData(", StringComparison.Ordinal)));
     }
 
     [TestCase("Godot")]
     [TestCase("UnrealSharp")]
     public void PortableEnginesRejectTwoWayBindingOnReadonlyBindableProperty(string engine)
     {
-        bool godot = engine == "Godot";
-        string native = godot ? "Godot" : "UnrealSharp.UMG";
-        string node = godot ? "Node" : "UUserWidget";
-        string input = godot ? "LineEdit" : "UEditableTextBox";
+        var controls = new PortableControls(engine);
 
         string source = $$"""
             using ObFramework.Core;
             using ObFramework.Core.ViewBinding;
             using ObFramework.Plugins.UI;
             using ObFramework.Plugins.UI.Controls;
-            namespace {{native}}
+            namespace {{controls.Native}}
             {
-                public class {{node}} { }
-                public class {{input}} { }
+                public class {{controls.Node}} { }
+                public class {{controls.Input}} { }
             }
             public interface IReadonlyWin { }
             public partial class ReadonlyView : AUIView
@@ -918,30 +787,13 @@ public sealed class BindablePropertyBindingTest
                 public IReadonlyBindableProperty<string> Title { get; } = new BindableProperty<string>("Hi");
             }
             [BindView(typeof(ReadonlyView), typeof(IReadonlyWin))]
-            public partial class ReadonlyWin : {{native}}.{{node}}, IReadonlyWin
+            public partial class ReadonlyWin : {{controls.Native}}.{{controls.Node}}, IReadonlyWin
             {
-                [UIBindData(nameof(ReadonlyView.Title), Mode = UIBindMode.TwoWay)] public {{native}}.{{input}} Input;
+                [UIBindData(nameof(ReadonlyView.Title), Mode = UIBindMode.TwoWay)] public {{controls.Native}}.{{controls.Input}} Input;
             }
             """;
 
-        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9);
-        var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Append(typeof(IArchitecture).Assembly.Location)
-            .Append(typeof(AUIView).Assembly.Location)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path));
-        var compilation = CSharpCompilation.Create($"ReadonlyDiag_{engine}",
-            new[] { CSharpSyntaxTree.ParseText(source, parseOptions) }, refs,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        IIncrementalGenerator generator = godot
-            ? new ObFramework.Generator.Godot.ViewBindingGenerator()
-            : new ObFramework.Generator.UnrealSharp.ViewBindingGenerator();
-        var diagnostics = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, parseOptions: parseOptions)
-            .RunGenerators(compilation).GetRunResult().Diagnostics;
-
-        Assert.That(diagnostics.Select(d => d.Id), Is.EqualTo(new[] { "OBFU108" }),
-            string.Join(Environment.NewLine, diagnostics));
-        Assert.That(diagnostics.Single().GetMessage(), Does.Contain("read-only BindableProperty"));
+        var error = BindingTestHarness.AssertError(engine, source, "OBFU108", "UIBindData(nameof(ReadonlyView.Title)");
+        Assert.That(error.GetMessage(), Does.Contain("read-only BindableProperty"));
     }
 }

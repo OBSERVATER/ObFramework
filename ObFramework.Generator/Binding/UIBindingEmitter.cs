@@ -61,6 +61,11 @@ namespace ObFramework.Generator.Binding
                 EmitDataBinding(sb, binding);
             foreach (var binding in plan.Commands)
                 EmitCommandBinding(sb, binding);
+            if (plan.Data.Any(item => item.WriteConversion != null && item.WriteConversion.Parsed))
+            {
+                sb.Append(Indent2).AppendLine("partial void OnBindingParseError(string fieldName, string propertyName, object rawValue);");
+                sb.AppendLine();
+            }
 
             sb.Append(Indent1).AppendLine("}");
             if (hasNamespace)
@@ -323,6 +328,35 @@ namespace ObFramework.Generator.Binding
             {
                 EmitExplicitSetValue(sb, binding, field);
             }
+            else if (binding.Transform.UsesRawVariable)
+            {
+                var targetType = binding.Control switch
+                {
+                    ControlKind.Toggle => "bool",
+                    ControlKind.Slider => "float",
+                    _ => "string",
+                };
+                var empty = binding.Control switch
+                {
+                    ControlKind.Toggle => "false",
+                    ControlKind.Slider => "0f",
+                    _ => "string.Empty",
+                };
+                var transformed = UIBindingTransforms.BuildDisplayValueExpression(binding.Transform, "__raw", binding.FormatLiteral);
+                if (binding.Control != ControlKind.Toggle && binding.Control != ControlKind.Slider)
+                {
+                    if (binding.FormatLiteral == null && binding.Transform.Kind == DisplayTransformKind.Invert)
+                        transformed = "global::System.Convert.ToString(" + transformed + ")";
+                    transformed = "(" + transformed + ") ?? string.Empty";
+                }
+                else if (binding.Control == ControlKind.Slider && binding.Transform.Kind != DisplayTransformKind.Method)
+                {
+                    transformed = "(float)(" + transformed + ")";
+                }
+
+                EmitTransformedValue(sb, binding, targetType, "__transformed", access, transformed, empty);
+                EmitSetValue(sb, binding, field, "__transformed", "__transformed");
+            }
             else
             {
                 var formatted = binding.FormatLiteral != null
@@ -344,20 +378,48 @@ namespace ObFramework.Generator.Binding
                 EmitDataHandler(sb, binding, field);
         }
 
+        // Evaluate a source getter once, even when a nullable mapping reads both HasValue and Value.
+        private static void EmitTransformedValue(StringBuilder sb, DataBindingPlan binding, string type,
+            string local, string access, string expression, string empty)
+        {
+            if (!binding.IsBindable)
+            {
+                sb.Append(Indent3).Append("var __raw = ").Append(access).AppendLine(";");
+                sb.Append(Indent3).Append(type).Append(' ').Append(local).Append(" = ").Append(expression).AppendLine(";");
+                return;
+            }
+
+            sb.Append(Indent3).Append(type).Append(' ').Append(local).AppendLine(";");
+            sb.Append(Indent3).Append("if (__source == null) ").Append(local).Append(" = ").Append(empty).AppendLine(";");
+            sb.Append(Indent3).AppendLine("else");
+            sb.Append(Indent3).AppendLine("{");
+            sb.Append(Indent4).AppendLine("var __raw = __source.Value;");
+            sb.Append(Indent4).Append(local).Append(" = ").Append(expression).AppendLine(";");
+            sb.Append(Indent3).AppendLine("}");
+        }
+
         private static void EmitExplicitSetValue(StringBuilder sb, DataBindingPlan binding, string field)
         {
             var targetType = binding.TargetTypeExpression;
+            var empty = binding.TargetType!.SpecialType == SpecialType.System_String ? "string.Empty" : "default(" + targetType + ")";
             var member = "this." + field + "." + UIBindingPlanner.EscapeIdentifier(binding.TargetName);
-            var value = binding.IsBindable ? "__source.Value" : "__view." + UIBindingPlanner.EscapeIdentifier(binding.PropertyName);
-            if (binding.FormatLiteral != null)
-                value = "global::System.String.Format(" + binding.FormatLiteral + ", " + value + ")";
-            if (binding.IsBindable)
+            var rawAccess = binding.IsBindable ? "__source.Value" : "__view." + UIBindingPlanner.EscapeIdentifier(binding.PropertyName);
+            if (binding.Transform.UsesRawVariable)
             {
-                var empty = binding.TargetType!.SpecialType == SpecialType.System_String ? "string.Empty" : "default(" + targetType + ")";
-                value = "__source == null ? " + empty + " : " + value;
+                var transformed = UIBindingTransforms.BuildDisplayValueExpression(binding.Transform, "__raw", binding.FormatLiteral);
+                EmitTransformedValue(sb, binding, targetType, "__value", rawAccess, transformed, empty);
             }
-
-            sb.Append(Indent3).Append(targetType).Append(" __value = ").Append(value).AppendLine(";");
+            else
+            {
+                var value = rawAccess;
+                if (binding.FormatLiteral != null)
+                    value = "global::System.String.Format(" + binding.FormatLiteral + ", " + value + ")";
+                if (binding.IsBindable)
+                {
+                    value = "__source == null ? " + empty + " : " + value;
+                }
+                sb.Append(Indent3).Append(targetType).Append(" __value = ").Append(value).AppendLine(";");
+            }
             if (binding.TargetReadable)
             {
                 sb.Append(Indent3).Append("if (global::System.Collections.Generic.EqualityComparer<")
@@ -430,8 +492,16 @@ namespace ObFramework.Generator.Binding
             EmitUpdateGuard(sb, requireView: true);
             sb.Append(Indent4).AppendLine("return;");
             var conversion = binding.WriteConversion!;
-            if (conversion.ParseStatement != null)
-                sb.Append(Indent3).AppendLine(conversion.ParseStatement);
+            if (conversion.ParseCondition != null)
+            {
+                if (conversion.ParseDeclaration != null)
+                    sb.Append(Indent3).AppendLine(conversion.ParseDeclaration);
+                var fieldLit = SymbolDisplay.FormatLiteral(binding.Field.Name, quote: true);
+                var propLit = SymbolDisplay.FormatLiteral(binding.PropertyName, quote: true);
+                sb.Append(Indent3).Append("if (").Append(conversion.ParseCondition)
+                    .Append(") { OnBindingParseError(").Append(fieldLit).Append(", ").Append(propLit)
+                    .AppendLine(", __value); return; }");
+            }
             if (binding.IsBindable)
             {
                 sb.Append(Indent3).Append(binding.BindableInterfaceExpression).Append(" __source = __view.")
@@ -477,7 +547,7 @@ namespace ObFramework.Generator.Binding
             // value: `CanExecute(bool value) => value` on a Toggle that is already on must be
             // interactable immediately. String sources parse lazily and fall back to the stored value.
             var useCurrentValue = false;
-            if (binding.RefreshNeedsValue && binding.Conversion != null && binding.Conversion.ParseStatement == null)
+            if (binding.RefreshNeedsValue && binding.Conversion != null && binding.Conversion.ParseCondition == null)
             {
                 var currentValue = CurrentControlValueExpression(binding, field);
                 if (currentValue != null)
@@ -513,8 +583,12 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent4).AppendLine("return;");
             if (binding.Conversion != null)
             {
-                if (binding.Conversion.ParseStatement != null)
-                    sb.Append(Indent3).AppendLine(binding.Conversion.ParseStatement);
+                if (binding.Conversion.ParseCondition != null)
+                {
+                    if (binding.Conversion.ParseDeclaration != null)
+                        sb.Append(Indent3).AppendLine(binding.Conversion.ParseDeclaration);
+                    sb.Append(Indent3).Append("if (").Append(binding.Conversion.ParseCondition).AppendLine(") return;");
+                }
                 if (binding.HasStoredValue)
                     sb.Append(Indent3).Append(binding.StoredValueFieldName).Append(" = ")
                         .Append(binding.Conversion.Expression).AppendLine(";");

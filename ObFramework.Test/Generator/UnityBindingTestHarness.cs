@@ -1,38 +1,7 @@
-using System.Collections.Immutable;
-using System.Reflection;
-using System.Runtime.ExceptionServices;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
-using ObFramework.Generator.Integrated.CDE;
-using ObFramework.Generator.Unity;
 
 namespace ObFramework.Test.Generator;
 
-/// <summary>Result of running the CDE and Unity binding generators over an in-memory C#9 compilation.</summary>
-internal sealed class UnityBindingCompilation
-{
-    public Compilation UpdatedCompilation { get; init; } = null!;
-
-    public ImmutableArray<Diagnostic> GeneratorDiagnostics { get; init; }
-
-    public EmitResult? EmitResult { get; init; }
-
-    public Assembly? Assembly { get; init; }
-
-    public ImmutableArray<string> GeneratedSources { get; init; }
-
-    public ImmutableArray<string> GeneratedHintNames { get; init; }
-}
-
-/// <summary>
-/// Roslyn driver seam for the generated Unity engine bindings (T07/T08/T09/T10/T11).
-/// It compiles a stubbed UnityEngine + ObFramework.Adapter.Unity.ViewBinding surface together with
-/// representative View/VC sources, runs BOTH the engine-neutral <see cref="CdeGenerator"/> and the
-/// Unity <see cref="ViewBindingGenerator"/>, and exposes the final compilation for assertions and
-/// execution. The two generators cannot see each other's output, so this final compilation is the
-/// cross-generator seam: it proves the emitted command/property surface is mutually compatible.
-/// </summary>
 internal static class UnityBindingTestHarness
 {
     /// <summary>Stub engine + adapter surface used by generated code (only the members it uses).</summary>
@@ -215,6 +184,14 @@ internal static class UnityBindingTestHarness
                 public UIBindMode Mode { get; set; }
                 public string Format { get; set; }
                 public string Target { get; set; }
+                public bool Invert { get; set; }
+                public object TrueValue { get; set; }
+                public object FalseValue { get; set; }
+                public object[] Map { get; set; }
+                public object DefaultValue { get; set; }
+                public string Converter { get; set; }
+                public string ConvertBack { get; set; }
+                public Type ConverterType { get; set; }
             }
 
             [AttributeUsage(AttributeTargets.Field)]
@@ -273,118 +250,14 @@ internal static class UnityBindingTestHarness
         }
         """;
 
-    public static UnityBindingCompilation Generate(string source, bool emit = true, bool nullable = false)
-    {
-        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9);
-        var trustedPlatformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")
-            ?? throw new InvalidOperationException("TRUSTED_PLATFORM_ASSEMBLIES is unavailable.");
-        var references = trustedPlatformAssemblies
-            .Split(Path.PathSeparator)
-            .Append(typeof(ObFramework.Plugins.UI.AUIView).Assembly.Location)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
-            .ToArray();
+    public static BindingCompilation Generate(string source, bool emit = true, bool nullable = false)
+        => BindingTestHarness.Generate("Unity", source, emit, nullable);
 
-        var compilation = CSharpCompilation.Create(
-            "UnityBindingSample_" + Guid.NewGuid().ToString("N"),
-            new[]
-            {
-                CSharpSyntaxTree.ParseText(SurfaceSource, parseOptions),
-                CSharpSyntaxTree.ParseText(source, parseOptions),
-            },
-            references,
-            new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: nullable ? NullableContextOptions.Enable : NullableContextOptions.Disable));
+    public static BindingCompilation Compile(string source) => BindingTestHarness.Compile("Unity", source);
 
-        // Both generators run in one driver. They cannot see each other's output; the emitted
-        // compilation below is the cross-generator contract seam.
-        GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new ISourceGenerator[]
-            {
-                new ViewBindingGenerator().AsSourceGenerator(),
-                new CdeGenerator().AsSourceGenerator(),
-            },
-            parseOptions: parseOptions);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updatedCompilation, out var diagnostics);
-
-        var generatedSources = driver.GetRunResult().Results
-            .SelectMany(result => result.GeneratedSources)
-            .Select(generated => generated.SourceText.ToString())
-            .ToImmutableArray();
-        var generatedHintNames = driver.GetRunResult().Results
-            .SelectMany(result => result.GeneratedSources)
-            .Select(generated => generated.HintName)
-            .ToImmutableArray();
-
-        if (!emit)
-        {
-            return new UnityBindingCompilation
-            {
-                UpdatedCompilation = updatedCompilation,
-                GeneratorDiagnostics = diagnostics,
-                GeneratedSources = generatedSources,
-                GeneratedHintNames = generatedHintNames,
-            };
-        }
-
-        using var stream = new MemoryStream();
-        var emitResult = updatedCompilation.Emit(stream);
-        var assembly = emitResult.Success ? Assembly.Load(stream.ToArray()) : null;
-        return new UnityBindingCompilation
-        {
-            UpdatedCompilation = updatedCompilation,
-            GeneratorDiagnostics = diagnostics,
-            EmitResult = emitResult,
-            Assembly = assembly,
-            GeneratedSources = generatedSources,
-            GeneratedHintNames = generatedHintNames,
-        };
-    }
-
-    /// <summary>Compiles, emits and loads a sample; fails with the full compiler output when it does not emit.</summary>
-    public static UnityBindingCompilation Compile(string source)
-    {
-        var compilation = Generate(source);
-        if (compilation.EmitResult == null || !compilation.EmitResult.Success)
-        {
-            throw new InvalidOperationException(
-                "Unity binding sample did not emit." + Environment.NewLine +
-                "Diagnostics:" + Environment.NewLine +
-                FormatDiagnostics(compilation.EmitResult?.Diagnostics ?? ImmutableArray<Diagnostic>.Empty) + Environment.NewLine +
-                "Generated sources:" + Environment.NewLine +
-                string.Join(Environment.NewLine + Environment.NewLine, compilation.GeneratedSources));
-        }
-        return compilation;
-    }
-
-    /// <summary>
-    /// Invokes the compiled sample's static `Run` exercise. The exercise returns false or throws an
-    /// InvalidOperationException with a precise message on the first failed expectation, so failures
-    /// point at documented behavior rather than generated whitespace.
-    /// </summary>
-    public static void RunExercise(UnityBindingCompilation compilation, string typeName)
-    {
-        var assembly = compilation.Assembly ?? throw new InvalidOperationException("The compilation did not produce an assembly.");
-        var type = assembly.GetType(typeName) ?? throw new InvalidOperationException($"Exercise type '{typeName}' was not found.");
-        var method = type.GetMethod("Run", BindingFlags.Public | BindingFlags.Static)
-            ?? throw new InvalidOperationException($"Exercise type '{typeName}' has no public static Run method.");
-        try
-        {
-            var returned = method.Invoke(null, null);
-            if (returned is Task task)
-                task.GetAwaiter().GetResult();
-            if (returned is false)
-                throw new InvalidOperationException($"Exercise '{typeName}.Run' returned false.");
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException != null)
-        {
-            ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
-        }
-    }
+    public static void RunExercise(BindingCompilation compilation, string typeName)
+        => BindingTestHarness.RunExercise(compilation, typeName);
 
     public static string FormatDiagnostics(IEnumerable<Diagnostic> diagnostics)
-    {
-        return string.Join(Environment.NewLine, diagnostics.Select(diagnostic => diagnostic.ToString()));
-    }
+        => BindingTestHarness.FormatDiagnostics(diagnostics);
 }
