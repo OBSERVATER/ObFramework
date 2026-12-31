@@ -25,10 +25,21 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent3).AppendLine("if (!global::ObFramework.Plugins.UI.UIBindingDispatch.IsMainThread)");
             sb.Append(Indent3).AppendLine("{");
             sb.Append(Indent4).AppendLine("var __cycle = global::System.Threading.Volatile.Read(ref __uiCycle);");
-            sb.Append(Indent4).Append("global::ObFramework.Plugins.UI.UIBindingDispatch.Post(() => { if (__uiBound && __cycle == __uiCycle) ")
+            sb.Append(Indent4).Append("global::ObFramework.Plugins.UI.UIBindingDispatch.Post(() => { if (global::ObFramework.Plugins.UI.UIBindingDispatch.IsMainThread && __uiBound && __cycle == __uiCycle) ")
                 .Append(repostCall).AppendLine("; });");
             sb.Append(Indent3).AppendLine("    return;");
             sb.Append(Indent3).AppendLine("}");
+        }
+
+        // Designer preserves manual files when the last parsed input is removed.
+        // Keep its partial implementation valid across that regeneration.
+        internal static void EmitParseErrorHook(StringBuilder sb, INamedTypeSymbol controller, bool parsed)
+        {
+            if (parsed || controller.GetMembers("OnBindingParseError").OfType<IMethodSymbol>().Any(method =>
+                method.DeclaringSyntaxReferences.Any(reference =>
+                    reference.GetSyntax() is Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax syntax &&
+                    syntax.Modifiers.Any(SyntaxKind.PartialKeyword) && (syntax.Body != null || syntax.ExpressionBody != null))))
+                sb.Append(Indent2).AppendLine("partial void OnBindingParseError(string fieldName, string propertyName, object rawValue);");
         }
 
         internal static string Build(UIBindingPlan plan)
@@ -61,11 +72,7 @@ namespace ObFramework.Generator.Binding
                 EmitDataBinding(sb, binding);
             foreach (var binding in plan.Commands)
                 EmitCommandBinding(sb, binding);
-            if (plan.Data.Any(item => item.WriteConversion != null && item.WriteConversion.Parsed))
-            {
-                sb.Append(Indent2).AppendLine("partial void OnBindingParseError(string fieldName, string propertyName, object rawValue);");
-                sb.AppendLine();
-            }
+            EmitParseErrorHook(sb, plan.Controller, plan.Data.Any(item => item.WriteConversion?.Parsed == true));
 
             sb.Append(Indent1).AppendLine("}");
             if (hasNamespace)
@@ -82,6 +89,11 @@ namespace ObFramework.Generator.Binding
             EmitSubscriptionFields(sb, plan);
             foreach (var binding in plan.Data)
             {
+                if (binding.IsNestedPath)
+                {
+                    EmitNestedPathFields(sb, binding);
+                    continue;
+                }
                 if (!binding.IsBindable)
                     continue;
                 var valueType = UIBindingPlanner.Qualified(binding.PropertyType);
@@ -183,8 +195,13 @@ namespace ObFramework.Generator.Binding
 
         private static void EmitBindableRelease(StringBuilder sb, UIBindingPlan plan)
         {
-            foreach (var binding in plan.Data.Where(item => item.IsBindable))
-                sb.Append(Indent3).Append(binding.BindableSyncMethod).AppendLine("(null);");
+            foreach (var binding in plan.Data)
+            {
+                if (binding.IsNestedPath)
+                    EmitNestedPathRelease(sb, binding);
+                else if (binding.IsBindable)
+                    sb.Append(Indent3).Append(binding.BindableSyncMethod).AppendLine("(null);");
+            }
         }
 
         private static void EmitPropertyChangedHandler(StringBuilder sb, UIBindingPlan plan)
@@ -312,8 +329,22 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent2).Append("private void ").Append(binding.RefreshMethod).AppendLine("()");
             sb.Append(Indent2).AppendLine("{");
             EmitControlGuard(sb, binding);
-            sb.Append(Indent4).AppendLine("return;");
+            if (binding.IsNestedPath)
+            {
+                sb.Append(Indent3).AppendLine("{");
+                EmitNestedPathRelease(sb, binding, Indent4);
+                sb.Append(Indent4).AppendLine("return;");
+                sb.Append(Indent3).AppendLine("}");
+                EmitNestedPathRefresh(sb, binding, field);
+                sb.Append(Indent2).AppendLine("}");
+                sb.AppendLine();
+                EmitNestedPathHelpers(sb, binding);
+                if (binding.HandlerMethod != null && binding.WriteConversion != null)
+                    EmitDataHandler(sb, binding, field);
+                return;
+            }
 
+            sb.Append(Indent4).AppendLine("return;");
             var access = binding.IsBindable
                 ? "__source.Value"
                 : "__view." + UIBindingPlanner.EscapeIdentifier(binding.PropertyName);
@@ -420,6 +451,13 @@ namespace ObFramework.Generator.Binding
                 }
                 sb.Append(Indent3).Append(targetType).Append(" __value = ").Append(value).AppendLine(";");
             }
+            EmitExplicitMemberWrite(sb, binding, field);
+        }
+
+        private static void EmitExplicitMemberWrite(StringBuilder sb, DataBindingPlan binding, string field)
+        {
+            var targetType = binding.TargetTypeExpression;
+            var member = "this." + field + "." + UIBindingPlanner.EscapeIdentifier(binding.TargetName);
             if (binding.TargetReadable)
             {
                 sb.Append(Indent3).Append("if (global::System.Collections.Generic.EqualityComparer<")
@@ -432,12 +470,26 @@ namespace ObFramework.Generator.Binding
 
         private static void EmitBindableHelpers(StringBuilder sb, DataBindingPlan binding)
         {
-            var valueType = UIBindingPlanner.Qualified(binding.PropertyType);
-            sb.Append(Indent2).Append("private void ").Append(binding.BindableSyncMethod)
-                .Append('(').Append(binding.BindableInterfaceExpression).AppendLine(" __source)");
+            EmitBindableSyncHelper(
+                sb,
+                binding.BindableInterfaceExpression!,
+                UIBindingPlanner.Qualified(binding.PropertyType),
+                binding.BindableSourceField!,
+                binding.BindableHandlerField!,
+                binding.BindableSyncMethod!,
+                binding.RefreshMethod,
+                binding.BindableWriteFlagField,
+                binding.BindableWrittenValueField,
+                binding.TwoWay);
+        }
+
+        private static void EmitBindableSyncHelper(StringBuilder sb, string interfaceExpr, string valueType,
+            string source, string handler, string syncMethod, string refreshMethod,
+            string? writeFlagField, string? writtenValueField, bool twoWay)
+        {
+            sb.Append(Indent2).Append("private void ").Append(syncMethod)
+                .Append('(').Append(interfaceExpr).AppendLine(" __source)");
             sb.Append(Indent2).AppendLine("{");
-            var source = binding.BindableSourceField;
-            var handler = binding.BindableHandlerField;
             sb.Append(Indent3).Append("if (global::System.Object.ReferenceEquals(").Append(source).AppendLine(", __source)) return;");
             sb.Append(Indent3).Append("var previous = ").Append(source).AppendLine(";");
             sb.Append(Indent3).Append("var previousHandler = ").Append(handler).AppendLine(";");
@@ -450,8 +502,8 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent4).Append("global::System.Action<").Append(valueType).AppendLine("> current = null;");
             sb.Append(Indent4).AppendLine("void RefreshCurrent()");
             sb.Append(Indent4).AppendLine("{");
-            sb.Append(Indent4).Append("    if (global::System.Object.ReferenceEquals(current, ").Append(handler).AppendLine("))");
-            sb.Append(Indent4).Append("        ").Append(binding.RefreshMethod).AppendLine("();");
+            sb.Append(Indent4).Append("    if (global::ObFramework.Plugins.UI.UIBindingDispatch.IsMainThread && __uiBound && global::System.Object.ReferenceEquals(current, ").Append(handler).AppendLine("))");
+            sb.Append(Indent4).Append("        ").Append(refreshMethod).AppendLine("();");
             sb.Append(Indent4).AppendLine("}");
             sb.Append(Indent4).AppendLine("current = value =>");
             sb.Append(Indent4).AppendLine("{");
@@ -460,17 +512,17 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent4).AppendLine("        global::ObFramework.Plugins.UI.UIBindingDispatch.Post(RefreshCurrent);");
             sb.Append(Indent4).AppendLine("        return;");
             sb.Append(Indent4).AppendLine("    }");
-            sb.Append(Indent4).Append("    if (!global::System.Object.ReferenceEquals(current, ").Append(handler).AppendLine(")) return;");
-            if (binding.TwoWay)
+            sb.Append(Indent4).Append("    if (!__uiBound || !global::System.Object.ReferenceEquals(current, ").Append(handler).AppendLine(")) return;");
+            if (twoWay)
             {
-                sb.Append(Indent4).Append("    if (").Append(binding.BindableWriteFlagField).AppendLine(")");
+                sb.Append(Indent4).Append("    if (").Append(writeFlagField).AppendLine(")");
                 sb.Append(Indent4).AppendLine("    {");
-                sb.Append(Indent4).Append("        ").Append(binding.BindableWriteFlagField).AppendLine(" = false;");
+                sb.Append(Indent4).Append("        ").Append(writeFlagField).AppendLine(" = false;");
                 sb.Append(Indent4).Append("        if (global::System.Collections.Generic.EqualityComparer<").Append(valueType)
-                    .Append(">.Default.Equals(").Append(binding.BindableWrittenValueField).AppendLine(", value)) return;");
+                    .Append(">.Default.Equals(").Append(writtenValueField).AppendLine(", value)) return;");
                 sb.Append(Indent4).AppendLine("    }");
             }
-            sb.Append(Indent4).Append("    ").Append(binding.RefreshMethod).AppendLine("();");
+            sb.Append(Indent4).Append("    ").Append(refreshMethod).AppendLine("();");
             sb.Append(Indent4).AppendLine("};");
             sb.Append(Indent4).AppendLine("__source.Bind(current);");
             sb.Append(Indent4).Append(source).AppendLine(" = __source;");
@@ -497,12 +549,16 @@ namespace ObFramework.Generator.Binding
                 if (conversion.ParseDeclaration != null)
                     sb.Append(Indent3).AppendLine(conversion.ParseDeclaration);
                 var fieldLit = SymbolDisplay.FormatLiteral(binding.Field.Name, quote: true);
-                var propLit = SymbolDisplay.FormatLiteral(binding.PropertyName, quote: true);
+                var propLit = SymbolDisplay.FormatLiteral(binding.PropertyPath, quote: true);
                 sb.Append(Indent3).Append("if (").Append(conversion.ParseCondition)
                     .Append(") { OnBindingParseError(").Append(fieldLit).Append(", ").Append(propLit)
                     .AppendLine(", __value); return; }");
             }
-            if (binding.IsBindable)
+            if (binding.IsNestedPath)
+            {
+                EmitNestedPathWriteback(sb, binding, conversion);
+            }
+            else if (binding.IsBindable)
             {
                 sb.Append(Indent3).Append(binding.BindableInterfaceExpression).Append(" __source = __view.")
                     .Append(UIBindingPlanner.EscapeIdentifier(binding.PropertyName)).AppendLine(";");

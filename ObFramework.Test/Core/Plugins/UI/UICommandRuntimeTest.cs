@@ -343,6 +343,18 @@ public class UICommandRuntimeTest
     }
 
     [Test]
+    public async Task DisposalDuringStartPreventsBusinessWorkAndSubsequentCommands()
+    {
+        using var view = new CommandView();
+        view.Gate.SetResult(true);
+        view.CommandStateChanged += _ => view.Dispose();
+        await new CommandView.AsyncCommand(view).Execute(CancellationToken.None);
+        new CommandView.SyncCommand(view).Execute();
+        Assert.That(view.Entered, Is.Zero);
+        Assert.That(view.Executed, Is.Zero);
+    }
+
+    [Test]
     public async Task StartNotificationFailureRestoresRunningAndAllowsRetry()
     {
         var adapter = new TestUIAdapter().Map<CommandView>();
@@ -351,8 +363,10 @@ public class UICommandRuntimeTest
         {
             var ui = host.Context.Get<AUIPlugin>();
             var view = await ui.OpenAsync<CommandView>();
+            var displayedRunning = false;
+            view!.CommandStateChanged += name => displayedRunning = view.IsCommandRunning(name);
             var notifications = 0;
-            view!.CommandStateChanged += name =>
+            view.CommandStateChanged += name =>
             {
                 if (name != nameof(CommandView.SyncCommand))
                     return;
@@ -365,6 +379,7 @@ public class UICommandRuntimeTest
             Assert.Throws<InvalidOperationException>(() => command.Execute());
             Assert.That(view.IsCommandRunning(nameof(CommandView.SyncCommand)), Is.False,
                 "a throwing start notification must not leave the command Running forever");
+            Assert.That(displayedRunning, Is.False);
             Assert.That(view.Executed, Is.Zero, "business code must not run when the start notification fails");
 
             command.Execute();

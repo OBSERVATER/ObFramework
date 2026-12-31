@@ -16,20 +16,24 @@ namespace ObFramework.Plugins.UI
     {
         private IArchitecture? _architecture;
         private IUIData? _data;
+        internal event Action? Rebinding;
+        internal bool IsRebinding { get; private set; }
         private bool _initialized;
         private bool _destroyed;
 
         internal bool IsDestroyed => _destroyed;
-        private bool _hasComponentOwner;
+        private bool _ownershipClaimed;
+
+        internal void ReserveOwnership() => _ownershipClaimed = true;
 
         internal void ClaimComponentOwnership(IArchitecture architecture)
         {
             if (_destroyed) throw new ObjectDisposedException(GetType().FullName);
-            if (_initialized || _hasComponentOwner)
+            if (_ownershipClaimed)
                 throw new InvalidOperationException("An initialized or owned View must be borrowed.");
             ((ICanSetArchitecture)this).SetArchitecture(architecture);
             // Reserve before invoking user Attach or OnInit callbacks, which can re-enter AddOwned.
-            _hasComponentOwner = true;
+            ReserveOwnership();
         }
 
         /// <summary>True after the managed <see cref="OnInit"/> ran once.</summary>
@@ -59,6 +63,8 @@ namespace ObFramework.Plugins.UI
         {
             if (_initialized || _destroyed)
                 return;
+            // A window also owns its View while user initialization is in progress.
+            ReserveOwnership();
             OnInit(data);
             _initialized = true;
         }
@@ -96,6 +102,7 @@ namespace ObFramework.Plugins.UI
             try { OnDestroy(); }
             finally
             {
+                Rebinding = null;
                 PropertyChanged = null;
                 CommandStateChanged = null;
                 var commands = Volatile.Read(ref _commands);
@@ -130,6 +137,16 @@ namespace ObFramework.Plugins.UI
                 throw new ArgumentNullException(nameof(data));
             if (_destroyed)
                 throw new ObjectDisposedException(GetType().FullName);
+            // Retire old event delegates for every component borrowing this View.
+            var listeners = Rebinding;
+            if (listeners != null)
+            {
+                var previous = IsRebinding;
+                IsRebinding = true;
+                try { listeners(); }
+                finally { IsRebinding = previous; }
+                if (_destroyed) return;
+            }
             OnBind(data);
         }
 
@@ -223,6 +240,9 @@ namespace ObFramework.Plugins.UI
             if (string.IsNullOrEmpty(commandName))
                 throw new ArgumentException("Command name is required.", nameof(commandName));
 
+            if (_destroyed)
+                return false;
+
             var commands = Commands;
             lock (commands)
             {
@@ -243,11 +263,12 @@ namespace ObFramework.Plugins.UI
             {
                 // A display subscriber threw while the command was starting. Restore the Running
                 // state so the command is not blocked forever, then surface the binding error.
-                commands.End(commandName);
+                EndCommandExecution(commandName);
                 throw;
             }
 
-            return true;
+            // A synchronous state subscriber may have destroyed the View.
+            return !_destroyed;
         }
 
         internal void EndCommandExecution(string commandName)

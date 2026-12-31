@@ -13,7 +13,7 @@ namespace ObFramework.Generator.Binding
 
         private static void EmitSubscriptionFields(StringBuilder sb, UIBindingPlan plan)
         {
-            foreach (var binding in plan.Data.Where(item => item.IsBindable && item.TwoWay))
+            foreach (var binding in plan.Data.Where(item => item.NeedsInputCycle))
             {
                 var type = InputType(binding);
                 sb.Append(Indent2).Append("private global::UnityEngine.Events.UnityAction<").Append(type)
@@ -79,7 +79,7 @@ namespace ObFramework.Generator.Binding
 
         private static void EmitSubscribe(StringBuilder sb, UIBindingPlan plan)
         {
-            if (plan.Data.Any(item => item.IsBindable && item.TwoWay))
+            if (plan.Data.Any(item => item.NeedsInputCycle))
                 sb.Append(Indent4).AppendLine("var inputCycle = __uiCycle;");
             foreach (var line in SubscribeLines(plan, subscribe: true))
                 sb.Append(Indent4).AppendLine(line);
@@ -101,7 +101,7 @@ namespace ObFramework.Generator.Binding
                 if (member == null)
                     continue;
                 var handler = binding.HandlerMethod!;
-                if (binding.IsBindable)
+                if (binding.NeedsInputCycle)
                 {
                     handler = "__input_" + binding.MemberName;
                     if (subscribe)
@@ -161,7 +161,7 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent3).Append("if (!__uiBound || __view == null || ").Append(field).AppendLine(" == null)");
         }
 
-        private static void EmitSetValue(StringBuilder sb, DataBindingPlan binding, string field, string access, string display)
+        private static void EmitSetValue(StringBuilder sb, DataBindingPlan binding, string field, string access, string display, bool precomputed = false)
         {
             switch (binding.Control)
             {
@@ -184,7 +184,7 @@ namespace ObFramework.Generator.Binding
                     sb.Append(Indent3).AppendLine("}");
                     break;
                 case ControlKind.Toggle:
-                    var toggleValue = binding.Transform.UsesRawVariable
+                    var toggleValue = precomputed || binding.Transform.UsesRawVariable
                         ? access
                         : binding.IsBindable ? "__source != null && __source.Value" : access;
                     sb.Append(Indent3).Append("var __value = ").Append(toggleValue).AppendLine(";");
@@ -203,7 +203,7 @@ namespace ObFramework.Generator.Binding
                     break;
                 case ControlKind.Slider:
                     var sliderValue = access;
-                    if (!binding.Transform.UsesRawVariable)
+                    if (!precomputed && !binding.Transform.UsesRawVariable)
                     {
                         if (binding.PropertyType.SpecialType != SpecialType.System_Single)
                             sliderValue = "(float)" + sliderValue;

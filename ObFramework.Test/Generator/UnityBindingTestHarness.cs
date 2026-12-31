@@ -194,6 +194,18 @@ internal static class UnityBindingTestHarness
                 public Type ConverterType { get; set; }
             }
 
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
+            public sealed class UIBindComponentEventAttribute : Attribute
+            {
+                public UIBindComponentEventAttribute(string eventName, string commandTypeName)
+                {
+                    EventName = eventName;
+                    CommandTypeName = commandTypeName;
+                }
+                public string EventName { get; }
+                public string CommandTypeName { get; }
+            }
+
             [AttributeUsage(AttributeTargets.Field)]
             public sealed class UIBindCommandAttribute : Attribute
             {

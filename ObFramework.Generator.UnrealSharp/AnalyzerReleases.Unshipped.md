@@ -12,6 +12,7 @@ OBFU105 | UnityUIBinding | Error | UIBindingDiagnostics.DuplicateTarget
 OBFU106 | UnityUIBinding | Error | UIBindingDiagnostics.MissingBindView
 OBFU107 | UnityUIBinding | Error | UIBindingDiagnostics.InvalidArgument
 OBFU108 | UnityUIBinding | Error | UIBindingDiagnostics.InvalidDeclaration
+OBFU109 | UnityUIBinding | Warning | UIBindingDiagnostics.NonObservablePathMember
 OBFV001 | ViewBinding | Error | ViewBindingGenerator.InvalidController
 OBFV002 | ViewBinding | Error | ViewBindingGenerator.InvalidContract
 OBFV003 | ViewBinding | Error | ViewBindingGenerator.InvalidView

@@ -435,6 +435,26 @@ public sealed class BindablePropertyBindingTest
                                 UIBindingDispatch.ConfigureMainThread(-1, null);
                             }
 
+                            // A scheduler without a UI context may invoke the callback inline.
+                            var posts = 0;
+                            UIBindingDispatch.ConfigureMainThread(Environment.CurrentManagedThreadId + 1_000_000, callback =>
+                            {
+                                Require(++posts == 1, "inline fallback must not repost recursively");
+                                callback();
+                            });
+                            try
+                            {
+                                newOptional.SetWithoutEvent("pending");
+                                view.NotifyOptionalSwapped();
+                                Require(posts == 1 && controller.OptionalInput.text == "NewOpt", "no native writes on worker");
+                            }
+                            finally
+                            {
+                                UIBindingDispatch.ConfigureMainThread(-1, null);
+                            }
+                            view.NotifyOptionalSwapped();
+                            Require(controller.OptionalInput.text == "pending", "main thread can refresh after fallback");
+
                             controller.NameInput.text = "handoff";
                             Require(replacement != null && model.Name.Value == "AfterReopen", "old input cannot write after CreateView");
                             Require(secondDynamic.ActiveSubscribers == 0, "CreateView releases the previous source");

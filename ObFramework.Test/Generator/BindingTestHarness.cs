@@ -42,23 +42,32 @@ internal static class BindingTestHarness
     public static BindingCompilation Generate(string engine, string source, bool emit = true,
         bool nullable = false, params string[] additionalSources)
     {
-        IIncrementalGenerator generator = engine switch
-        {
-            "Unity" => new ObFramework.Generator.Unity.ViewBindingGenerator(),
-            "Godot" => new ObFramework.Generator.Godot.ViewBindingGenerator(),
-            "UnrealSharp" => new ObFramework.Generator.UnrealSharp.ViewBindingGenerator(),
-            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unsupported binding engine")
-        };
+        return Generate(engine, CreateCompilation(engine, source, nullable, additionalSources), emit);
+    }
+
+    internal static CSharpCompilation CreateCompilation(string engine, string source, bool nullable = false,
+        params string[] additionalSources)
+    {
         var trees = additionalSources.Prepend(source).Select(text => CSharpSyntaxTree.ParseText(text, CSharp9));
         if (engine == "Unity") trees = trees.Prepend(UnitySurface);
-        var compilation = CSharpCompilation.Create(
+        return CSharpCompilation.Create(
             $"{engine}Binding_{Guid.NewGuid():N}", trees, References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: nullable ? NullableContextOptions.Enable : NullableContextOptions.Disable));
+    }
 
+    internal static BindingCompilation Generate(string engine, CSharpCompilation compilation, bool emit = true)
+    {
+        (IIncrementalGenerator view, IIncrementalGenerator events) generators = engine switch
+        {
+            "Unity" => (new ObFramework.Generator.Unity.ViewBindingGenerator(), new ObFramework.Generator.Unity.UIComponentEventGenerator()),
+            "Godot" => (new ObFramework.Generator.Godot.ViewBindingGenerator(), new ObFramework.Generator.Godot.UIComponentEventGenerator()),
+            "UnrealSharp" => (new ObFramework.Generator.UnrealSharp.ViewBindingGenerator(), new ObFramework.Generator.UnrealSharp.UIComponentEventGenerator()),
+            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unsupported binding engine")
+        };
         // The generators cannot see one another's output. Emit their combined result.
         var driver = CSharpGeneratorDriver.Create(
-            new[] { generator.AsSourceGenerator(), new CdeGenerator().AsSourceGenerator() },
+            new[] { generators.view.AsSourceGenerator(), generators.events.AsSourceGenerator(), new CdeGenerator().AsSourceGenerator() },
             parseOptions: CSharp9);
         var run = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         using var stream = emit ? new MemoryStream() : null;
@@ -105,9 +114,9 @@ internal static class BindingTestHarness
         }
     }
 
-    public static Diagnostic AssertError(string engine, string source, string expectedId, string marker)
+    public static Diagnostic AssertError(string engine, string source, string expectedId, string marker, params string[] additionalSources)
     {
-        var diagnostics = Generate(engine, source, emit: false).GeneratorDiagnostics;
+        var diagnostics = Generate(engine, source, emit: false, additionalSources: additionalSources).GeneratorDiagnostics;
         Assert.That(diagnostics.Select(d => d.Id), Is.EqualTo(new[] { expectedId }), FormatDiagnostics(diagnostics));
         var error = diagnostics.Single();
         Assert.That(error.Severity, Is.EqualTo(DiagnosticSeverity.Error));

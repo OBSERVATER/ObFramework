@@ -28,6 +28,7 @@ namespace ObFramework.Generator.Binding
             source.Append("partial class @").Append(controller.Name)
                 .Append(" : ").Append(generated).AppendLine(" {");
 
+            if (!uiBindings) UIBindingEmitter.EmitParseErrorHook(source, controller, false);
             source.Append("    global::System.Type ").Append(generated)
                 .Append(".ControllerType => typeof(")
                 .Append(Qualified(controller)).AppendLine(");");

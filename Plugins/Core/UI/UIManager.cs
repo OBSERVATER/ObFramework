@@ -161,6 +161,8 @@ namespace ObFramework.Plugins.UI
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    // Inherited components can call user Attach before the window initializes.
+                    instance.View.ReserveOwnership();
                     (instance.Window as IUIComponent)?.Components.SetContext(instance.View);
                     instance.View.InitView(data);
                     AddActive(key);

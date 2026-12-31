@@ -38,6 +38,10 @@ namespace ObFramework.Generator.Binding
 
         public static readonly DiagnosticDescriptor InvalidDeclaration =
             Error("OBFU108", "Invalid binding declaration");
+
+        public static readonly DiagnosticDescriptor NonObservablePathMember =
+            new DiagnosticDescriptor("OBFU109", "Non-observable binding path member", "{0}", "UnityUIBinding",
+                DiagnosticSeverity.Warning, isEnabledByDefault: true);
     }
 
     internal enum ControlKind
@@ -90,6 +94,40 @@ namespace ObFramework.Generator.Binding
         public bool IsBindable;
         public ITypeSymbol? SourceType;
         public INamedTypeSymbol? BindableInterfaceType;
+    }
+
+    internal sealed class PathSegmentPlan
+    {
+        public int Index;
+        public string Name = string.Empty;
+        public string EscapedName = string.Empty;
+        public ITypeSymbol OwnerType = null!;
+        public bool OwnerIsValueType;
+        public bool OwnerIsNullableStruct;
+        public bool OwnerIsAuiView;
+        public bool OwnerHasInpc;
+        public bool IsBindable;
+        public INamedTypeSymbol? BindableInterfaceType;
+        public string? BindableInterfaceExpression;
+        public ITypeSymbol MemberType = null!;
+        public ITypeSymbol ValueType = null!;
+        public bool ValueIsValueType;
+        public bool ValueIsNullableStruct;
+        public ITypeSymbol? UnwrappedValueType;
+        public bool Writable;
+        public bool IsGeneratedObservable;
+
+        public string? OwnerField;
+        public string? OwnerHandlerField;
+        public string? OwnerSyncMethod;
+        public string? BindableSourceField;
+        public string? BindableHandlerField;
+        public string? BindableSyncMethod;
+        public string? BindableWriteFlagField;
+        public string? BindableWrittenValueField;
+
+        public bool NeedsOwnerSync => Index > 0 && (OwnerIsAuiView || OwnerHasInpc);
+        public bool IsNonObservable => !IsBindable && !OwnerIsAuiView && !OwnerHasInpc;
     }
 
     internal sealed class ViewCommandInfo
@@ -148,6 +186,17 @@ namespace ObFramework.Generator.Binding
                         Generated = true,
                     };
                 }
+                else if (member is IPropertySymbol property && HasAttribute(property, observableAttribute) &&
+                    !property.IsStatic && !property.IsIndexer && property.GetMethod != null)
+                {
+                    model.ObservableProperties[property.Name] = new ViewPropertyInfo
+                    {
+                        Name = property.Name,
+                        Type = property.Type,
+                        Writable = false,
+                        Generated = true,
+                    };
+                }
                 else if (member is IMethodSymbol method && HasAttribute(method, relayCommandAttribute))
                 {
                     var command = AnalyzeGeneratedCommand(method);
@@ -196,8 +245,17 @@ namespace ObFramework.Generator.Binding
         {
             reported = false;
             if (ObservableProperties.TryGetValue(name, out var generated))
-                return ResolveBindableInfo(name, generated.Type, generated: true, fallbackWritable: true, generated,
+            {
+                if (!generated.Writable)
+                {
+                    var prop = View.GetMembers(name).OfType<IPropertySymbol>()
+                        .FirstOrDefault(p => !p.IsStatic && !p.IsIndexer);
+                    if (prop == null || !IsAccessible(compilation, prop.GetMethod, controller))
+                        return null;
+                }
+                return ResolveBindableInfo(name, generated.Type, generated: true, fallbackWritable: generated.Writable, generated,
                     compilation, diagnostics, location, out reported);
+            }
 
             foreach (var member in View.GetMembers(name))
             {
@@ -259,7 +317,7 @@ namespace ObFramework.Generator.Binding
             };
         }
 
-        private static bool TryResolveBindableProperty(Compilation compilation, ITypeSymbol type,
+        public static bool TryResolveBindableProperty(Compilation compilation, ITypeSymbol type,
             out INamedTypeSymbol? bindableInterface, out ITypeSymbol? valueType, out bool writable, out string? error)
         {
             bindableInterface = null;
@@ -594,10 +652,14 @@ namespace ObFramework.Generator.Binding
         public bool TargetReadable;
         public bool FieldIsNativeObject;
         public string PropertyName = string.Empty;
+        public string PropertyPath = string.Empty;
         public ITypeSymbol PropertyType = null!;
         public bool TwoWay;
         public bool IsBindable;
         public string? BindableInterfaceExpression;
+        public readonly List<PathSegmentPlan> PathSegments = new List<PathSegmentPlan>();
+        public bool IsNestedPath => PathSegments.Count > 1;
+        public bool NeedsInputCycle => TwoWay && (IsBindable || IsNestedPath);
         public string? FormatLiteral;
         public DisplayTransformPlan Transform = new DisplayTransformPlan();
         public ValueSourceKind Source;
@@ -658,7 +720,7 @@ namespace ObFramework.Generator.Binding
     internal sealed class UIBindingPlanResult
     {
         public UIBindingPlan? Plan;
-        public bool HasErrors => Diagnostics.Count > 0;
+        public bool HasErrors => Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
         public readonly List<Diagnostic> Diagnostics = new List<Diagnostic>();
     }
 
@@ -805,11 +867,11 @@ namespace ObFramework.Generator.Binding
                         memberName, result.Diagnostics, attrLocation, cancellationToken);
                     if (binding == null)
                         continue;
-                    if (binding.TwoWay && !twoWayProperties.Add(binding.PropertyName))
+                    if (binding.TwoWay && !twoWayProperties.Add(binding.PropertyPath))
                     {
                         var targetLabel = string.IsNullOrEmpty(binding.TargetName) ? "default" : binding.TargetName;
                         Add(result, UIBindingDiagnostics.DuplicateTarget, attrLocation,
-                            $"TwoWay bindings for '{view.Name}.{binding.PropertyName}' are ambiguous (conflict at '{controller.Name}.{field.Name}' target '{targetLabel}'); only one control target may write that property.");
+                            $"TwoWay bindings for '{view.Name}.{binding.PropertyPath}' are ambiguous (conflict at '{controller.Name}.{field.Name}' target '{targetLabel}'); only one control target may write that property.");
                         continue;
                     }
                     plan.Data.Add(binding);
@@ -834,13 +896,13 @@ namespace ObFramework.Generator.Binding
             INamedTypeSymbol? controlType, string? explicitTarget, INamedTypeSymbol? nativeObject,
             string memberName, List<Diagnostic> diagnostics, Location location, CancellationToken cancellationToken)
         {
-            var propertyName = ViewSourceModel.ArgumentName(attribute, 0, cancellationToken);
-            if (string.IsNullOrEmpty(propertyName))
-            {
-                Add(diagnostics, UIBindingDiagnostics.InvalidArgument, location,
-                    $"[UIBindData] on '{controller.Name}.{field.Name}' needs a non-empty View property name, for example nameof(MyView.Title).");
+            var rawPath = ViewSourceModel.ArgumentName(attribute, 0, cancellationToken);
+            if (!TryParsePropertyPath(rawPath, controller, field, diagnostics, location, out var segments))
                 return null;
-            }
+
+            var propertyPath = string.Join(".", segments);
+            var rootPropertyName = segments[0];
+            var isNestedPath = segments.Length > 1;
 
             if (!TryReadMode(attribute, out var mode, out var modeReported))
             {
@@ -899,15 +961,28 @@ namespace ObFramework.Generator.Binding
                 }
             }
 
-            var property = model.FindProperty(propertyName!, compilation, controller, diagnostics, location, out var reported);
-            if (property == null)
+            List<PathSegmentPlan> pathSegments = new List<PathSegmentPlan>();
+            ViewPropertyInfo? property;
+            if (!isNestedPath)
             {
-                if (!reported)
+                property = model.FindProperty(rootPropertyName, compilation, controller, diagnostics, location, out var reported);
+                if (property == null)
                 {
-                    Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
-                        $"Business view '{model.View.Name}' has no [ObservableProperty] source field generating property '{propertyName}' and no readable member with that name.");
+                    if (!reported)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                            $"Business view '{model.View.Name}' has no [ObservableProperty] source field generating property '{rootPropertyName}' and no readable member with that name.");
+                    }
+                    return null;
                 }
-                return null;
+            }
+            else
+            {
+                if (!TryResolveNestedPath(compilation, controller, model, field, propertyPath, segments, memberName,
+                        out pathSegments, out property, diagnostics, location))
+                {
+                    return null;
+                }
             }
 
             var twoWay = mode == TwoWayMode;
@@ -921,14 +996,30 @@ namespace ObFramework.Generator.Binding
                 return null;
             }
 
-            if (twoWay && !property.Writable)
+            if (twoWay && isNestedPath)
+            {
+                for (var i = 0; i < pathSegments.Count - 1; i++)
+                {
+                    if (pathSegments[i].ValueIsValueType)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
+                            $"TwoWay nested binding '{model.View.Name}.{propertyPath}' cannot write through value-type segment '{pathSegments[i].Name}' of type '{pathSegments[i].ValueType}'; use UIBindMode.OneWay or expose a reference type.");
+                        return null;
+                    }
+                }
+            }
+
+            if (twoWay && !property!.Writable)
             {
                 var message = property.IsBindable
-                    ? $"TwoWay binding target '{model.View.Name}.{propertyName}' is a read-only BindableProperty ('{property.SourceType}'); use UIBindMode.OneWay or expose IBindableProperty<T>."
-                    : $"TwoWay binding target '{model.View.Name}.{propertyName}' has no accessible setter.";
+                    ? $"TwoWay binding target '{model.View.Name}.{propertyPath}' is a read-only BindableProperty ('{property.SourceType}'); use UIBindMode.OneWay or expose IBindableProperty<T>."
+                    : $"TwoWay binding target '{model.View.Name}.{propertyPath}' has no accessible setter.";
                 Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location, message);
                 return null;
             }
+
+            var resolvedProperty = property!;
+            var propertyName = propertyPath;
 
             var hasBoolMap = options.HasTrueValue || options.HasFalseValue;
             var hasEnumMap = options.HasMap;
@@ -948,7 +1039,7 @@ namespace ObFramework.Generator.Binding
                         _ => SpecialType.System_Object,
                     });
                     if (!UIBindingTransforms.TryBuildReverseConverter(compilation, controller, field, model.View,
-                            propertyName!, controlValueType, property.Type, options, diagnostics, location, out writeConversion))
+                            propertyName!, controlValueType, resolvedProperty.Type, options, diagnostics, location, out writeConversion))
                     {
                         return null;
                     }
@@ -961,21 +1052,21 @@ namespace ObFramework.Generator.Binding
                 }
                 else if (options.Invert)
                 {
-                    if (source != ValueSourceKind.Bool || property.Type.SpecialType != SpecialType.System_Boolean)
+                    if (source != ValueSourceKind.Bool || resolvedProperty.Type.SpecialType != SpecialType.System_Boolean)
                     {
                         Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
                             $"TwoWay binding with Invert on '{controller.Name}.{field.Name}' requires a bool Toggle and bool property '{model.View.Name}.{propertyName}'.");
                         return null;
                     }
-                    writeConversion = new ValueConversion { TargetType = property.Type, Expression = "!__value" };
+                    writeConversion = new ValueConversion { TargetType = resolvedProperty.Type, Expression = "!__value" };
                 }
                 else
                 {
-                    writeConversion = ValueConversion.Create(source, property.Type);
+                    writeConversion = ValueConversion.Create(source, resolvedProperty.Type);
                     if (writeConversion == null)
                     {
                         Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                            $"TwoWay binding target '{model.View.Name}.{propertyName}' of type '{property.Type}' cannot be written from '{Describe(control)}' value '{Describe(source)}'.");
+                            $"TwoWay binding target '{model.View.Name}.{propertyName}' of type '{resolvedProperty.Type}' cannot be written from '{Describe(control)}' value '{Describe(source)}'.");
                         return null;
                     }
                 }
@@ -995,7 +1086,7 @@ namespace ObFramework.Generator.Binding
                 if (hasDisplayTransform)
                 {
                     if (!UIBindingTransforms.TryBuildDisplayTransform(compilation, controller, model.View, field,
-                            propertyName!, property.Type, effectiveTargetType, hasExplicitTarget: false, control,
+                            propertyName!, resolvedProperty.Type, effectiveTargetType, hasExplicitTarget: false, control,
                             options, diagnostics, location, out transform))
                     {
                         return null;
@@ -1004,19 +1095,19 @@ namespace ObFramework.Generator.Binding
                 else
                 {
                     transform = new DisplayTransformPlan();
-                    if (control == ControlKind.Toggle && property.Type.SpecialType != SpecialType.System_Boolean)
+                    if (control == ControlKind.Toggle && resolvedProperty.Type.SpecialType != SpecialType.System_Boolean)
                     {
                         Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                            $"Toggle binding target '{model.View.Name}.{propertyName}' must be bool, but is '{property.Type}'.");
+                            $"Toggle binding target '{model.View.Name}.{propertyName}' must be bool, but is '{resolvedProperty.Type}'.");
                         return null;
                     }
 
-                    if (control == ControlKind.Slider && property.Type.SpecialType != SpecialType.System_Single &&
-                        property.Type.SpecialType != SpecialType.System_Int32 && property.Type.SpecialType != SpecialType.System_Double &&
-                        property.Type.SpecialType != SpecialType.System_Int64)
+                    if (control == ControlKind.Slider && resolvedProperty.Type.SpecialType != SpecialType.System_Single &&
+                        resolvedProperty.Type.SpecialType != SpecialType.System_Int32 && resolvedProperty.Type.SpecialType != SpecialType.System_Double &&
+                        resolvedProperty.Type.SpecialType != SpecialType.System_Int64)
                     {
                         Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
-                            $"Slider binding target '{model.View.Name}.{propertyName}' must be float or int, but is '{property.Type}'.");
+                            $"Slider binding target '{model.View.Name}.{propertyName}' must be float or int, but is '{resolvedProperty.Type}'.");
                         return null;
                     }
 
@@ -1034,7 +1125,7 @@ namespace ObFramework.Generator.Binding
                 if (hasDisplayTransform)
                 {
                     if (!UIBindingTransforms.TryBuildDisplayTransform(compilation, controller, model.View, field,
-                            propertyName!, property.Type, targetType, hasExplicitTarget: true, control,
+                            propertyName!, resolvedProperty.Type, targetType, hasExplicitTarget: true, control,
                             options, diagnostics, location, out transform))
                     {
                         return null;
@@ -1045,7 +1136,7 @@ namespace ObFramework.Generator.Binding
                     transform = new DisplayTransformPlan();
                     var effectiveSourceType = format != null
                         ? compilation.GetSpecialType(SpecialType.System_String)
-                        : property.Type;
+                        : resolvedProperty.Type;
                     if (effectiveSourceType.TypeKind == TypeKind.Error || targetType.TypeKind == TypeKind.Error)
                     {
                         Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
@@ -1056,7 +1147,7 @@ namespace ObFramework.Generator.Binding
                     var conversion = compilation.ClassifyConversion(effectiveSourceType, targetType);
                     if (!conversion.Exists || !conversion.IsImplicit)
                     {
-                        var sourceDesc = format != null ? "formatted string" : $"type '{property.Type}'";
+                        var sourceDesc = format != null ? "formatted string" : $"type '{resolvedProperty.Type}'";
                         Add(diagnostics, UIBindingDiagnostics.IncompatibleValue, location,
                             $"Binding target '{field.Type.Name}.{targetMember.Name}' of type '{targetType}' on '{controller.Name}.{field.Name}' cannot accept {sourceDesc} from '{model.View.Name}.{propertyName}'.");
                         return null;
@@ -1064,8 +1155,19 @@ namespace ObFramework.Generator.Binding
                 }
             }
 
-            var isBindable = property.IsBindable;
-            return new DataBindingPlan
+            var isBindable = resolvedProperty.IsBindable;
+            if (isNestedPath)
+            {
+                var leafSegment = pathSegments[pathSegments.Count - 1];
+                if (twoWay && leafSegment.IsBindable)
+                {
+                    leafSegment.BindableWriteFlagField = "__writing" + memberName;
+                    leafSegment.BindableWrittenValueField = "__written" + memberName;
+                }
+                ReportNonObservableSegments(propertyPath, pathSegments, controller, field, diagnostics, location);
+            }
+
+            var resultPlan = new DataBindingPlan
             {
                 Field = field,
                 FieldName = EscapeIdentifier(field.Name),
@@ -1076,23 +1178,388 @@ namespace ObFramework.Generator.Binding
                 TargetType = hasExplicitTarget ? targetMember!.Type : null,
                 TargetReadable = hasExplicitTarget && targetMember!.Readable,
                 FieldIsNativeObject = nativeObject != null && ViewSourceModel.DerivesFrom(field.Type, nativeObject),
-                PropertyName = propertyName!,
-                PropertyType = property.Type,
+                PropertyName = rootPropertyName,
+                PropertyPath = propertyPath,
+                PropertyType = resolvedProperty.Type,
                 TwoWay = twoWay,
                 IsBindable = isBindable,
-                BindableInterfaceExpression = isBindable ? Qualified(property.BindableInterfaceType!) : null,
+                BindableInterfaceExpression = isBindable ? Qualified(resolvedProperty.BindableInterfaceType!) : null,
                 FormatLiteral = format == null ? null : SymbolDisplay.FormatLiteral(format, quote: true),
                 Transform = transform,
                 Source = source,
                 WriteConversion = writeConversion,
                 RefreshMethod = "__RefreshData" + memberName,
                 HandlerMethod = twoWay && source != ValueSourceKind.None ? "__OnData" + memberName + "ValueChanged" : null,
-                BindableSourceField = isBindable ? "__bindableSource_" + memberName : null,
-                BindableHandlerField = isBindable ? "__bindableHandler_" + memberName : null,
-                BindableSyncMethod = isBindable ? "__SyncBindable" + memberName : null,
-                BindableWriteFlagField = isBindable && twoWay ? "__writing" + memberName : null,
-                BindableWrittenValueField = isBindable && twoWay ? "__written" + memberName : null,
+                BindableSourceField = !isNestedPath && isBindable ? "__bindableSource_" + memberName : null,
+                BindableHandlerField = !isNestedPath && isBindable ? "__bindableHandler_" + memberName : null,
+                BindableSyncMethod = !isNestedPath && isBindable ? "__SyncBindable" + memberName : null,
+                BindableWriteFlagField = !isNestedPath && isBindable && twoWay ? "__writing" + memberName : null,
+                BindableWrittenValueField = !isNestedPath && isBindable && twoWay ? "__written" + memberName : null,
             };
+            resultPlan.PathSegments.AddRange(pathSegments);
+            return resultPlan;
+        }
+
+        private static bool TryParsePropertyPath(string? rawPath, INamedTypeSymbol controller, IFieldSymbol field,
+            List<Diagnostic> diagnostics, Location location, out string[] segments)
+        {
+            segments = Array.Empty<string>();
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                Add(diagnostics, UIBindingDiagnostics.InvalidArgument, location,
+                    $"[UIBindData] on '{controller.Name}.{field.Name}' needs a non-empty View property name or dot-separated path, for example nameof(MyView.Title) or \"SelectedItem.Name\".");
+                return false;
+            }
+
+            if (rawPath!.IndexOf('?') >= 0)
+            {
+                Add(diagnostics, UIBindingDiagnostics.InvalidArgument, location,
+                    $"[UIBindData] path '{rawPath}' on '{controller.Name}.{field.Name}' must use dot-separated syntax (for example \"SelectedItem.Name\") instead of '?.'; null intermediates automatically clear the display.");
+                return false;
+            }
+
+            if (rawPath.IndexOf('.') < 0)
+            {
+                segments = new[] { rawPath };
+                return true;
+            }
+
+            var parts = rawPath.Split('.');
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var part = parts[i];
+                if (part.Length == 0 || part != part.Trim() || !SyntaxFacts.IsValidIdentifier(part))
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidArgument, location,
+                        $"[UIBindData] nested path '{rawPath}' on '{controller.Name}.{field.Name}' contains invalid segment '{part}'; use dot-separated C# member identifiers such as \"SelectedItem.Stats.Name\".");
+                    return false;
+                }
+            }
+
+            segments = parts;
+            return true;
+        }
+
+        private static bool TryResolveNestedPath(Compilation compilation, INamedTypeSymbol controller,
+            ViewSourceModel model, IFieldSymbol field, string propertyPath, string[] segments, string memberName,
+            out List<PathSegmentPlan> planSegments, out ViewPropertyInfo? leafInfo,
+            List<Diagnostic> diagnostics, Location location)
+        {
+            planSegments = new List<PathSegmentPlan>(segments.Length);
+            leafInfo = null;
+
+            var auiView = compilation.GetTypeByMetadataName(AUIViewName);
+            var inpc = compilation.GetTypeByMetadataName("System.ComponentModel.INotifyPropertyChanged");
+
+            var rootName = segments[0];
+            var root = model.FindProperty(rootName, compilation, controller, diagnostics, location, out var rootReported);
+            if (root == null)
+            {
+                if (!rootReported)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                        $"Nested binding path '{model.View.Name}.{propertyPath}' failed at segment '{rootName}' on type '{model.View.Name}': no [ObservableProperty] member or readable instance member with that name was found.");
+                }
+                return false;
+            }
+
+            var rootMemberType = root.IsBindable ? root.SourceType! : root.Type;
+            if (!IsSupportedPathType(rootMemberType, out var typeReason) || !IsSupportedPathType(root.Type, out typeReason))
+            {
+                Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
+                    $"Nested binding path '{model.View.Name}.{propertyPath}' uses unsupported {typeReason} type at segment '{rootName}'.");
+                return false;
+            }
+
+            UnwrapNullableStruct(root.Type, out var rootUnwrapped, out var rootIsNullableStruct);
+            var rootSegment = new PathSegmentPlan
+            {
+                Index = 0,
+                Name = rootName,
+                EscapedName = EscapeIdentifier(rootName),
+                OwnerType = model.View,
+                OwnerIsValueType = false,
+                OwnerIsNullableStruct = false,
+                OwnerIsAuiView = true,
+                OwnerHasInpc = false,
+                IsBindable = root.IsBindable,
+                BindableInterfaceType = root.BindableInterfaceType,
+                BindableInterfaceExpression = root.IsBindable ? Qualified(root.BindableInterfaceType!) : null,
+                MemberType = rootMemberType,
+                ValueType = root.Type,
+                ValueIsValueType = root.Type.IsValueType,
+                ValueIsNullableStruct = rootIsNullableStruct,
+                UnwrappedValueType = rootIsNullableStruct ? rootUnwrapped : null,
+                Writable = root.Writable,
+                IsGeneratedObservable = root.Generated,
+            };
+            if (rootSegment.IsBindable)
+            {
+                rootSegment.BindableSourceField = "__pathBindable_" + memberName + "_0";
+                rootSegment.BindableHandlerField = "__pathBindableHandler_" + memberName + "_0";
+                rootSegment.BindableSyncMethod = "__SyncPathBindable_" + memberName + "_0";
+            }
+            planSegments.Add(rootSegment);
+
+            for (var i = 1; i < segments.Length; i++)
+            {
+                var prev = planSegments[i - 1];
+                var ownerType = prev.UnwrappedValueType ?? prev.ValueType;
+                if (ownerType is not INamedTypeSymbol namedOwner)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
+                        $"Nested binding path '{model.View.Name}.{propertyPath}' cannot traverse segment '{segments[i]}' on non-named type '{ownerType}'.");
+                    return false;
+                }
+
+                var segName = segments[i];
+                var ownerIsValueType = namedOwner.IsValueType;
+                var ownerIsAuiView = !ownerIsValueType && auiView != null && ViewSourceModel.DerivesFrom(namedOwner, auiView);
+                ITypeSymbol memberType;
+                bool memberWritable;
+                string resolvedName;
+                if (ownerIsAuiView && TryFindGeneratedObservableOnView(compilation, controller, namedOwner, auiView!, segName,
+                        out var genType, out var genWritable, out var genName))
+                {
+                    memberType = genType!;
+                    memberWritable = genWritable;
+                    resolvedName = genName!;
+                }
+                else
+                {
+                    var found = FindAccessibleTargetSymbol(compilation, controller, namedOwner, segName, out var ambiguous);
+                    if (ambiguous)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
+                            $"Nested binding path '{model.View.Name}.{propertyPath}' is ambiguous at segment '{segName}' on type '{namedOwner}'.");
+                        return false;
+                    }
+
+                    if (found == null)
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                            $"Nested binding path '{model.View.Name}.{propertyPath}' failed at segment '{segName}' on type '{namedOwner}': no accessible readable instance property or field named '{segName}' was found.");
+                        return false;
+                    }
+
+                    resolvedName = found.Name;
+                    if (found is IPropertySymbol prop)
+                    {
+                        if (prop.IsIndexer || prop.IsStatic)
+                        {
+                            Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                                $"Nested binding path '{model.View.Name}.{propertyPath}' segment '{segName}' on type '{namedOwner}' must be a non-indexer instance property or field.");
+                            return false;
+                        }
+                        var getter = EffectiveAccessor(prop, getter: true);
+                        if (getter == null || !compilation.IsSymbolAccessibleWithin(getter, controller, throughType: namedOwner))
+                        {
+                            Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                                $"Nested binding path '{model.View.Name}.{propertyPath}' segment '{segName}' on type '{namedOwner}' has no accessible getter.");
+                            return false;
+                        }
+                        var setter = EffectiveAccessor(prop, getter: false);
+                        memberType = prop.Type;
+                        memberWritable = setter != null && !setter.IsInitOnly &&
+                            compilation.IsSymbolAccessibleWithin(setter, controller, throughType: namedOwner);
+                    }
+                    else if (found is IFieldSymbol fld)
+                    {
+                        if (fld.IsStatic || fld.IsConst)
+                        {
+                            Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                                $"Nested binding path '{model.View.Name}.{propertyPath}' segment '{segName}' on type '{namedOwner}' must be an instance property or field.");
+                            return false;
+                        }
+                        memberType = fld.Type;
+                        memberWritable = !fld.IsReadOnly;
+                    }
+                    else
+                    {
+                        Add(diagnostics, UIBindingDiagnostics.MissingDeclaration, location,
+                            $"Nested binding path '{model.View.Name}.{propertyPath}' segment '{segName}' on type '{namedOwner}' must be a readable instance property or field.");
+                        return false;
+                    }
+                }
+
+                if (!IsSupportedPathType(memberType, out typeReason))
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
+                        $"Nested binding path '{model.View.Name}.{propertyPath}' uses unsupported {typeReason} type '{memberType}' at segment '{segName}'.");
+                    return false;
+                }
+
+                var isBindable = ViewSourceModel.TryResolveBindableProperty(compilation, memberType,
+                    out var bindableInterface, out var bindableValueType, out var bindableWritable, out var bindableError);
+                if (isBindable && bindableError != null)
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
+                        $"Nested binding path '{model.View.Name}.{propertyPath}' has ambiguous BindableProperty interfaces at segment '{segName}': {bindableError}");
+                    return false;
+                }
+
+                var valueType = isBindable ? bindableValueType! : memberType;
+                if (isBindable && !IsSupportedPathType(valueType, out typeReason))
+                {
+                    Add(diagnostics, UIBindingDiagnostics.InvalidDeclaration, location,
+                        $"Nested binding path '{model.View.Name}.{propertyPath}' uses unsupported {typeReason} type '{valueType}' at segment '{segName}'.");
+                    return false;
+                }
+
+                UnwrapNullableStruct(valueType, out var unwrapped, out var isNullableStruct);
+                var ownerHasInpc = !ownerIsValueType && !ownerIsAuiView && inpc != null &&
+                    ViewSourceModel.DerivesFrom(namedOwner, inpc);
+
+                var segPlan = new PathSegmentPlan
+                {
+                    Index = i,
+                    Name = resolvedName,
+                    EscapedName = EscapeIdentifier(resolvedName),
+                    OwnerType = namedOwner,
+                    OwnerIsValueType = ownerIsValueType,
+                    OwnerIsNullableStruct = prev.ValueIsNullableStruct,
+                    OwnerIsAuiView = ownerIsAuiView,
+                    OwnerHasInpc = ownerHasInpc,
+                    IsBindable = isBindable,
+                    BindableInterfaceType = bindableInterface,
+                    BindableInterfaceExpression = isBindable ? Qualified(bindableInterface!) : null,
+                    MemberType = memberType,
+                    ValueType = valueType,
+                    ValueIsValueType = valueType.IsValueType,
+                    ValueIsNullableStruct = isNullableStruct,
+                    UnwrappedValueType = isNullableStruct ? unwrapped : null,
+                    Writable = isBindable ? bindableWritable : memberWritable,
+                };
+                if (segPlan.NeedsOwnerSync)
+                {
+                    segPlan.OwnerField = "__pathOwner_" + memberName + "_" + i;
+                    segPlan.OwnerHandlerField = "__pathOwnerHandler_" + memberName + "_" + i;
+                    segPlan.OwnerSyncMethod = "__SyncPathOwner_" + memberName + "_" + i;
+                }
+                if (segPlan.IsBindable)
+                {
+                    segPlan.BindableSourceField = "__pathBindable_" + memberName + "_" + i;
+                    segPlan.BindableHandlerField = "__pathBindableHandler_" + memberName + "_" + i;
+                    segPlan.BindableSyncMethod = "__SyncPathBindable_" + memberName + "_" + i;
+                }
+                planSegments.Add(segPlan);
+            }
+
+            var leaf = planSegments[planSegments.Count - 1];
+            leafInfo = new ViewPropertyInfo
+            {
+                Name = propertyPath,
+                Type = leaf.ValueType,
+                SourceType = leaf.IsBindable ? leaf.MemberType : null,
+                BindableInterfaceType = leaf.BindableInterfaceType,
+                Writable = leaf.Writable,
+                Generated = false,
+                IsBindable = leaf.IsBindable,
+            };
+            return true;
+        }
+
+        private static bool TryFindGeneratedObservableOnView(Compilation compilation, INamedTypeSymbol controller,
+            INamedTypeSymbol owner, INamedTypeSymbol auiView, string propertyName,
+            out ITypeSymbol? memberType, out bool writable, out string? resolvedName)
+        {
+            memberType = null;
+            writable = false;
+            resolvedName = null;
+            var observableAttribute = compilation.GetTypeByMetadataName("ObFramework.Plugins.UI.ObservablePropertyAttribute");
+            if (observableAttribute == null)
+                return false;
+
+            for (var current = owner; current != null && ViewSourceModel.DerivesFrom(current, auiView); current = current.BaseType)
+            {
+                if (current.DeclaringSyntaxReferences.Length == 0)
+                    continue;
+                foreach (var member in current.GetMembers())
+                {
+                    if (member is IFieldSymbol field && !field.IsStatic && !field.IsConst && !field.IsReadOnly &&
+                        ViewSourceModel.HasAttribute(field, observableAttribute) &&
+                        ViewSourceModel.PropertyNameFor(field.Name) == propertyName)
+                    {
+                        memberType = field.Type;
+                        writable = true;
+                        resolvedName = propertyName;
+                        return true;
+                    }
+                    if (member is IPropertySymbol property && !property.IsStatic && !property.IsIndexer &&
+                        property.Name == propertyName && ViewSourceModel.HasAttribute(property, observableAttribute) &&
+                        property.GetMethod != null &&
+                        compilation.IsSymbolAccessibleWithin(property.GetMethod, controller, throughType: owner))
+                    {
+                        memberType = property.Type;
+                        writable = false;
+                        resolvedName = property.Name;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool IsSupportedPathType(ITypeSymbol type, out string reason)
+        {
+            if (type.TypeKind == TypeKind.Error)
+            {
+                reason = "error";
+                return false;
+            }
+            if (type.TypeKind == TypeKind.Pointer || type.TypeKind == TypeKind.FunctionPointer)
+            {
+                reason = "pointer";
+                return false;
+            }
+            if (type.TypeKind == TypeKind.Dynamic)
+            {
+                reason = "dynamic";
+                return false;
+            }
+            if (type.IsRefLikeType)
+            {
+                reason = "ref-like";
+                return false;
+            }
+            reason = string.Empty;
+            return true;
+        }
+
+        private static void UnwrapNullableStruct(ITypeSymbol type, out ITypeSymbol? underlying, out bool isNullableStruct)
+        {
+            if (type is INamedTypeSymbol named &&
+                named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T &&
+                named.TypeArguments.Length == 1)
+            {
+                underlying = named.TypeArguments[0];
+                isNullableStruct = true;
+                return;
+            }
+            underlying = null;
+            isNullableStruct = false;
+        }
+
+        private static void ReportNonObservableSegments(string propertyPath, List<PathSegmentPlan> segments,
+            INamedTypeSymbol controller, IFieldSymbol field, List<Diagnostic> diagnostics, Location location)
+        {
+            List<string>? plain = null;
+            for (var i = 1; i < segments.Count; i++)
+            {
+                var segment = segments[i];
+                if (!segment.IsNonObservable)
+                    continue;
+                var label = segment.OwnerIsValueType
+                    ? $"{segment.OwnerType.Name}.{segment.Name} (value type)"
+                    : $"{segment.OwnerType.Name}.{segment.Name}";
+                (plain ??= new List<string>()).Add(label);
+            }
+            if (plain == null)
+                return;
+
+            Add(diagnostics, UIBindingDiagnostics.NonObservablePathMember, location,
+                $"Nested binding path '{propertyPath}' on '{controller.Name}.{field.Name}' traverses non-observable member(s): {string.Join(", ", plain)}. " +
+                "In-place changes will not update the control automatically; refresh explicitly by replacing an observed ancestor, raising PropertyChanged, implementing INotifyPropertyChanged, exposing IReadonlyBindableProperty<T>/IBindableProperty<T>, or calling RefreshBindings().");
         }
 
         private static CommandBindingPlan? BuildCommandBinding(Compilation compilation, INamedTypeSymbol controller,

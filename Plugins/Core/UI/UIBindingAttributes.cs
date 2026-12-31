@@ -16,6 +16,12 @@ namespace ObFramework.Plugins.UI.Controls
         public UIBindDataAttribute(string viewProperty) =>
             ViewProperty = viewProperty ?? throw new ArgumentNullException(nameof(viewProperty));
 
+        /// <summary>
+        /// View property name or dotted path such as <c>"SelectedItem.Stats.Price"</c>.
+        /// A missing intermediate value clears the target. For manually maintained View
+        /// properties, raise PropertyChanged when replacing the value. Changes without
+        /// notifications require an explicit RefreshBindings call.
+        /// </summary>
         public string ViewProperty { get; }
         public UIBindMode Mode { get; set; }
         public string? Format { get; set; }

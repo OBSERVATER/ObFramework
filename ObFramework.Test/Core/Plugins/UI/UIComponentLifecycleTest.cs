@@ -32,12 +32,14 @@ public class UIComponentLifecycleTest
         private AUIView? _view;
         public IArchitecture GetArchitecture() => _view!.GetArchitecture();
         public UIComponentGroup Components { get; }
+        public Action<AUIView>? OnAttach { get; init; }
         public CurrencyBar() => Components = new UIComponentGroup(this);
         public List<string> Calls { get; } = new();
         public void Attach(AUIView view)
         {
             _view = view;
             Calls.Add("attach");
+            OnAttach?.Invoke(view);
         }
         public void RefreshBindings() => Calls.Add("refresh");
         public void SuspendBindings() => Calls.Add("suspend");
@@ -58,6 +60,21 @@ public class UIComponentLifecycleTest
             if (CountOf("init") == 1)
                 Assert.Throws<InvalidOperationException>(() => Parent.AddOwned(new CurrencyBar(), this));
         }
+    }
+
+    [Test]
+    public async Task InheritedChildCannotTakeOwnershipBeforeWindowInitialization()
+    {
+        var host = new Host();
+        using var manager = new UIManager(host);
+        var bar = new CurrencyBar
+        {
+            OnAttach = view => Assert.Throws<InvalidOperationException>(
+                () => host.Components.AddOwned(new CurrencyBar(), view))
+        };
+        using var child = host.Components.AddInherited<FirstView>(bar, () => { });
+        await manager.OpenAsync<FirstView>();
+        Assert.That(bar.Calls, Is.EqualTo(new[] { "attach", "refresh" }));
     }
 
     [Test]

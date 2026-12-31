@@ -40,11 +40,11 @@ namespace ObFramework.Generator.Binding
         {
             sb.Append(Indent4).AppendLine("try");
             sb.Append(Indent4).AppendLine("{");
-            if (plan.Data.Any(item => item.IsBindable && item.TwoWay))
+            if (plan.Data.Any(item => item.NeedsInputCycle))
                 sb.Append(Indent4).AppendLine("    var inputCycle = __uiCycle;");
             foreach (var binding in plan.Data.Where(item => item.TwoWay))
             {
-                var handler = binding.IsBindable
+                var handler = binding.NeedsInputCycle
                     ? "value => { if (inputCycle == __uiCycle) " + binding.HandlerMethod + "(value); }"
                     : binding.HandlerMethod!;
                 EmitSubscription(sb, binding.FieldName, handler, "BindChange");
@@ -83,9 +83,9 @@ namespace ObFramework.Generator.Binding
             sb.Append(Indent3).Append("if (!__uiBound || __view == null || !").Append(Runtime).Append(".IsValid(").Append(field).AppendLine("))");
         }
 
-        private static void EmitSetValue(StringBuilder sb, DataBindingPlan binding, string field, string access, string display)
+        private static void EmitSetValue(StringBuilder sb, DataBindingPlan binding, string field, string access, string display, bool precomputed = false)
         {
-            var value = binding.Transform.UsesRawVariable
+            var value = precomputed || binding.Transform.UsesRawVariable
                 ? access
                 : binding.Source switch
                 {

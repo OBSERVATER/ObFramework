@@ -15,7 +15,12 @@ namespace ObFramework.Adapter.Unity.ViewBinding
             ViewProperty = viewProperty ?? throw new ArgumentNullException(nameof(viewProperty));
         }
 
-        /// <summary>Property name declared by the business View.</summary>
+        /// <summary>
+        /// View property name or dotted path such as <c>"SelectedItem.Stats.Price"</c>.
+        /// A missing intermediate value clears the target. For manually maintained View
+        /// properties, raise PropertyChanged when replacing the value. Changes without
+        /// notifications require an explicit RefreshBindings call.
+        /// </summary>
         public string ViewProperty { get; }
 
         /// <summary>Binding direction. Defaults to <see cref="UIBindMode.OneWay"/>.</summary>

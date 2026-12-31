@@ -303,6 +303,7 @@ public class UnrealUIAdapter : IUIAdapter
             GetParent(root, window.Level).AddChildToCanvas(widget);
 
             view = CreateView(registration, window);
+            view.ReserveOwnership();
             (window as IGeneratedUIBinding)?.Attach(view);
             EnsureLifetime(lifetime);
             ct.ThrowIfCancellationRequested();

@@ -29,6 +29,7 @@ namespace ObFramework.Plugins.UI
         private bool _disposed;
 
         private bool _disconnected;
+        internal bool CanDispatchEvents => _active && !_disconnected;
         internal AUIView? Context { get; private set; }
 
         internal static void AttachEngine(IGeneratedUIBinding binding, AUIView view)
@@ -36,6 +37,7 @@ namespace ObFramework.Plugins.UI
             if (Parents.TryGetValue(binding, out _))
                 throw new InvalidOperationException("A parent already manages this component.");
             EngineViews.Add(binding, view);
+            view.ReserveOwnership();
         }
 
         internal static bool DetachEngine(IGeneratedUIBinding binding) => EngineViews.Remove(binding);
@@ -120,6 +122,9 @@ namespace ObFramework.Plugins.UI
             }
 
             var child = new UIComponentBinding(this, binding, owned, inherited, clearDisplay);
+            if (_owner is IUIComponentEventBinder binder)
+                binder.BindComponentEvents(binding, child);
+            child.ValidateChild(view);
             child.ValidateContext(Context);
             if (owned) view!.ClaimComponentOwnership(_owner.GetArchitecture());
             Parents.Add(binding, this);
@@ -236,6 +241,12 @@ namespace ObFramework.Plugins.UI
                 throw new ArgumentException($"Component {_binding.GetType().Name} expects {_inherited.Name}, got {view.GetType().Name}.");
             if (_parameters != null)
                 foreach (var parameter in _parameters) parameter.Validate(view);
+            if (_events != null)
+                foreach (var componentEvent in _events)
+                {
+                    componentEvent.ValidateParent(view);
+                    if (_inherited != null) componentEvent.ValidateChild(view);
+                }
             // Independent components receive parent parameters but keep their own subtree context.
             if (_inherited != null && _binding is IUIComponent host)
                 host.Components.ValidateContext(view);
@@ -244,8 +255,12 @@ namespace ObFramework.Plugins.UI
         internal void DisconnectContext()
         {
             if (!_active) return;
-            if (_parameters != null)
-                foreach (var parameter in _parameters) parameter.Stop();
+            try
+            {
+                if (_parameters != null)
+                    foreach (var parameter in _parameters) parameter.Stop();
+            }
+            finally { StopEvents(); }
             if (_inherited == null) return;
             if (_view != null) _binding.SuspendBindings();
             if (_binding is IUIComponent host) host.Components.DisconnectContext();
@@ -267,6 +282,7 @@ namespace ObFramework.Plugins.UI
                 if (_active) Refresh();
             }
             if (_active && _parameters != null && ReferenceEquals(view, _parent.Context)) ApplyParameters(true);
+            if (_active && _events != null && ReferenceEquals(view, _parent.Context)) StartEvents();
         }
 
         private void Refresh()
@@ -288,6 +304,7 @@ namespace ObFramework.Plugins.UI
             if (_inherited != null) ChangeContext(_parent.Context, validated: false);
             _active = true;
             if (_parameters != null) ApplyParameters();
+            if (_active && _events != null) StartEvents();
             if (_active && _owned)
             {
                 _enabled = true;
@@ -303,9 +320,16 @@ namespace ObFramework.Plugins.UI
             _active = false;
             try
             {
-                if (_parameters != null)
-                    foreach (var parameter in _parameters) parameter.Stop();
-                if (_binding is IUIComponent host) host.Components.Suspend();
+                try
+                {
+                    if (_parameters != null)
+                        foreach (var parameter in _parameters) parameter.Stop();
+                }
+                finally
+                {
+                    try { StopEvents(); }
+                    finally { if (_binding is IUIComponent host) host.Components.Suspend(); }
+                }
             }
             finally
             {
