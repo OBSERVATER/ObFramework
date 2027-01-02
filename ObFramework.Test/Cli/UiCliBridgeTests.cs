@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ObFramework.Cli.Commands.Ui;
 using ObFramework.Cli.Core;
 using ObFramework.Cli.Deployment;
@@ -111,15 +112,18 @@ public sealed class UiCliBridgeTests
         Assert.That(def.ExitCode, Is.Not.Zero);
         Assert.That(def.Stderr, Does.Contain(UICliModule.EnableEnvVar).And.Contain(UICliModule.PluginId));
 
+        // Spectre.Console can style command names even when CI redirects stdout.
+        static string PlainHelp(string output) => Regex.Replace(output, @"\x1B\[[0-9;:]*m", "");
+
         var helpOff = await RunCliAsync(_root, null, "--help");
         Assert.That(helpOff.ExitCode, Is.EqualTo(0));
-        Assert.That(helpOff.Stdout, Does.Not.Match(@"(?m)^\s*ui\s"));
+        Assert.That(PlainHelp(helpOff.Stdout), Does.Not.Match(@"(?m)^\s*ui\s"));
 
         // 2. Explicit OB_ENABLE_UI=1 enables module on no-runtime project.
         var envOn = new Dictionary<string, string?> { [UICliModule.EnableEnvVar] = "1" };
         var helpOn = await RunCliAsync(_root, envOn, "--help");
         Assert.That(helpOn.ExitCode, Is.EqualTo(0));
-        Assert.That(helpOn.Stdout, Does.Match(@"(?m)^\s*ui\s"));
+        Assert.That(PlainHelp(helpOn.Stdout), Does.Match(@"(?m)^\s*ui\s"));
 
         var offlineEnv = await RunCliAsync(_root, envOn, "ui", "inspect", "--json");
         Assert.That(offlineEnv.ExitCode, Is.EqualTo(2));
